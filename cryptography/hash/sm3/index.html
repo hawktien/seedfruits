@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SM3 Step-by-Step Visualizer — Chinese Commercial Cryptography Standard</title>
+<style>
+  :root {
+    --bg: #0b1020; --panel: #121a30; --panel2: #0e1526; --line: #24304f;
+    --text: #dbe4ff; --muted: #8fa0c9; --accent: #4f8cff; --accent2: #22d3ee;
+    --green: #34d399; --amber: #fbbf24; --pink: #f472b6; --violet: #a78bfa; --red: #f87171;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-image: radial-gradient(1200px 500px at 80% -10%, rgba(79,140,255,.14), transparent 60%),
+                      radial-gradient(900px 400px at 0% 0%, rgba(34,211,238,.08), transparent 55%);
+    min-height: 100vh; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px 60px; }
+  header h1 { margin: 0; font-size: 26px; letter-spacing: .5px; }
+  header h1 .badge { font-size: 12px; vertical-align: middle; background: linear-gradient(90deg,var(--accent),var(--accent2)); color:#04102a; padding:3px 10px; border-radius: 999px; margin-left: 10px; font-weight: 700; }
+  header p.sub { color: var(--muted); margin: 8px 0 0; font-size: 14px; line-height: 1.7; }
+  .navlinks { margin-top: 10px; font-size: 13px; }
+  .navlinks a { color: var(--accent2); text-decoration: none; margin-right: 14px; }
+  .navlinks a:hover { text-decoration: underline; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-top: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 16px; display:flex; align-items:center; gap:8px; }
+  .card h2 .no { display:inline-flex; width:24px; height:24px; border-radius:8px; background:var(--accent); color:#fff; align-items:center; justify-content:center; font-size:13px; flex:none; }
+  textarea { width: 100%; min-height: 88px; resize: vertical; background: var(--panel2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 15px; line-height: 1.6; font-family: inherit; outline: none; }
+  textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79,140,255,.18); }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .row.mt { margin-top: 12px; }
+  button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px;
+    padding: 9px 16px; font-size: 14px; cursor: pointer; transition: all .15s; font-family: inherit; }
+  button:hover:not(:disabled) { border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .38; cursor: not-allowed; }
+  button.primary { background: linear-gradient(90deg, var(--accent), #3b6fe0); border: none; color: #fff; font-weight: 600; }
+  button.primary:hover:not(:disabled) { filter: brightness(1.12); color:#fff; }
+  button.play { background: linear-gradient(90deg, #0ea5a0, var(--accent2)); border: none; color: #04102a; font-weight: 700; }
+  button.chip { padding: 5px 12px; font-size: 12.5px; border-radius: 999px; color: var(--muted); }
+  button.chip:hover { color: var(--text); }
+  .hint { color: var(--muted); font-size: 12.5px; }
+  select { accent-color: var(--accent); background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 13px; }
+  input[type=checkbox] { accent-color: var(--accent); }
+  .stats { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .stat { background: var(--panel2); border:1px solid var(--line); padding:5px 12px; border-radius:999px; font-size:12.5px; color:var(--muted); }
+  .stat b { color: var(--text); font-family: var(--mono); font-weight:600; }
+  #controls { position: sticky; top: 0; z-index: 50; background: rgba(11,16,32,.92); backdrop-filter: blur(8px); border:1px solid var(--line); border-radius: 14px; padding: 12px 16px; margin-top: 16px; }
+  #controls .row { gap: 8px; }
+  #progress-track { flex: 1 1 160px; height: 8px; background: var(--panel2); border-radius: 999px; overflow: hidden; border: 1px solid var(--line); min-width: 120px; }
+  #progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .18s; }
+  #step-label { font-size: 13px; color: var(--muted); font-family: var(--mono); white-space: nowrap; }
+  #step-title { font-size: 14px; font-weight: 600; color: var(--accent2); margin-top: 8px; }
+  .kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:5px; padding:0 5px; font-size:11px; font-family:var(--mono); color:var(--muted); }
+  #phase-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  #phase-nav button { font-size: 12.5px; padding: 6px 12px; border-radius: 999px; }
+  #phase-nav button.active { border-color: var(--accent2); color: var(--accent2); background: rgba(34,211,238,.08); }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .bytes-grid { display: flex; flex-wrap: wrap; gap: 5px; }
+  .byte-cell { width: 34px; text-align: center; border-radius: 7px; padding: 4px 0 3px; font-family: var(--mono); font-size: 12.5px; border: 1px solid var(--line); background: var(--panel2); }
+  .byte-cell .ch { display:block; font-size: 10px; color: var(--muted); margin-top: 1px; height: 12px; overflow: hidden; }
+  .byte-cell.orig { border-color: rgba(79,140,255,.55); background: rgba(79,140,255,.10); }
+  .byte-cell.marker { border-color: var(--amber); background: rgba(251,191,36,.14); color: var(--amber); }
+  .byte-cell.zero { color: #5a6a92; }
+  .byte-cell.len { border-color: var(--pink); background: rgba(244,114,182,.12); color: var(--pink); }
+  .legend { display:flex; flex-wrap:wrap; gap:14px; font-size:12px; color:var(--muted); margin: 10px 0; }
+  .legend i { display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+  .block-frame { border: 1px dashed var(--line); border-radius: 12px; padding: 10px; margin-top: 10px; }
+  .block-frame > .bf-title { font-size: 12px; color: var(--muted); margin-bottom: 8px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;}
+  .formula { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-family: var(--mono); font-size: 13.5px; line-height: 2; overflow-x: auto; }
+  .formula .op { color: var(--muted); }
+  .formula .hl { color: var(--accent2); font-weight: 600; }
+  .formula .res { color: var(--green); font-weight: 700; }
+  .note { color: var(--muted); font-size: 13px; line-height: 1.8; margin: 10px 0 0; }
+  .note code, p code, li code { font-family: var(--mono); background: var(--panel2); border:1px solid var(--line); padding: 1px 6px; border-radius: 6px; font-size: 12.5px; color: var(--accent2); }
+  .regs { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; margin-top: 10px; }
+  .reg { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; text-align: center; transition: border-color .2s, background .2s; }
+  .reg .name { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .reg .val { font-family: var(--mono); font-size: 14.5px; margin-top: 3px; letter-spacing: .5px; }
+  .reg.changed { border-color: var(--green); background: rgba(52,211,153,.10); }
+  .reg.changed .val { color: var(--green); }
+  .reg small.src-tag { display:block; font-size:10px; color:var(--accent); margin-top:2px; height: 12px; }
+  .w-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 10px; }
+  .w-cell { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; font-family: var(--mono); font-size: 12.5px; display: flex; justify-content: space-between; gap: 6px; }
+  .w-cell .idx { color: var(--muted); }
+  .w-cell.direct .v { color: var(--accent); }
+  .w-cell.computed .v { color: var(--violet); }
+  .w-cell.wp .v { color: var(--pink); }
+  .w-cell.current { border-color: var(--accent2); background: rgba(34,211,238,.10); box-shadow: 0 0 0 1px var(--accent2); }
+  .w-cell.future { opacity: .35; }
+  .flow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  @media (max-width: 860px) { .flow { grid-template-columns: 1fr; } }
+  .flow .box { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .flow .box h3 { margin: 0 0 8px; font-size: 13.5px; color: var(--accent2); }
+  .flow .box.t2 h3 { color: var(--violet); }
+  .kv { display: flex; justify-content: space-between; gap: 10px; font-family: var(--mono); font-size: 13px; padding: 3px 0; border-bottom: 1px dashed rgba(36,48,79,.6); }
+  .kv:last-child { border-bottom: none; }
+  .kv .k { color: var(--muted); }
+  .kv .v { color: var(--text); }
+  .kv.sum .v { color: var(--green); font-weight: 700; }
+  .kv.hl .v { color: var(--amber); }
+  .expand-btn { font-size: 11.5px; padding: 3px 10px; margin-top: 8px; }
+  .bit-detail { margin-top: 8px; font-size: 12px; }
+  .bit-detail .kv { font-size: 12px; }
+  #result-card { border-color: rgba(52,211,153,.5); background: linear-gradient(180deg, rgba(52,211,153,.07), var(--panel) 55%); }
+  .hash-out { font-family: var(--mono); font-size: clamp(15px, 2.6vw, 24px); letter-spacing: 1px; color: var(--green); word-break: break-all; line-height: 1.8; font-weight: 600; }
+  .hash-out .hgroup { display: inline-block; padding: 2px 6px; margin: 2px; border-radius: 8px; background: rgba(52,211,153,.08); border: 1px solid rgba(52,211,153,.25); }
+  .verify-ok { color: var(--green); font-size: 13px; margin-top: 10px; }
+  .verify-bad { color: var(--red); font-size: 13px; margin-top: 10px; }
+  table.h-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+  table.h-table th, table.h-table td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; font-family: var(--mono); }
+  table.h-table th { color: var(--muted); font-weight: 600; background: var(--panel2); font-family: inherit; }
+  .hidden { display: none !important; }
+  .fade-in { animation: fadeIn .25s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  footer { margin-top: 28px; color: var(--muted); font-size: 12.5px; line-height: 1.8; border-top: 1px solid var(--line); padding-top: 14px; }
+  details.algo summary { cursor: pointer; color: var(--accent2); font-size: 14px; font-weight: 600; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #1c2a4a; border: 1px solid var(--accent); color: var(--text); padding: 9px 18px; border-radius: 999px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 99; }
+  .toast.show { opacity: 1; }
+  .info-banner { margin-top: 12px; padding: 10px 14px; border: 1px solid rgba(79,140,255,.4); background: rgba(79,140,255,.07); border-radius: 10px; color: #b9ccf5; font-size: 13px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>SM3 Step-by-Step Visualizer<span class="badge">GB/T 32905-2016 · GM/T 0004-2012</span></h1>
+    <p class="sub">Enter any text and watch every step of SM3: UTF-8 encoding → padding → 512-bit blocks → message expansion (W₀…W₆₇ and W′₀…W′₆₃) → 64 compression rounds (SS1/SS2, TT1/TT2, permutations P₀/P₁) → chaining-value update by <strong>XOR</strong> → final digest. Supports <strong>step-by-step</strong> viewing and <strong>autoplay</strong>; every intermediate value is genuinely computed.</p>
+    <div class="info-banner">🇨🇳 SM3 is China's <strong>commercial cryptography</strong> (商用密码) hash standard, published by the State Cryptography Administration (GM/T 0004-2012) and adopted as the national standard GB/T 32905-2016. It outputs a 256-bit digest and is used in SM2 signatures, TLS suites (RFC 8998) and Chinese financial / government systems. Structurally it resembles SHA-256, but with stronger message expansion, extra rotations and an XOR-based chaining update.</div>
+    <div class="navlinks"><a href="../index.html">← All hash visualizers</a><a href="../md5/index.html">MD5</a><a href="../sha1/index.html">SHA-1</a><a href="../sha256/index.html">SHA-256</a><a href="../ripemd160/index.html">RIPEMD-160</a><a href="../blake3/index.html">BLAKE3</a><a href="../keccak/index.html">Keccak-256</a></div>
+  </header>
+
+  <section class="card" id="input-card">
+    <h2><span class="no">1</span>Enter the message to hash</h2>
+    <textarea id="msg-input" placeholder="Type any text here, e.g. abc">abc</textarea>
+    <div class="row mt">
+      <button class="primary" id="btn-build">⚙ Build the computation</button>
+      <span class="hint">Examples:</span>
+      <button class="chip" data-sample="abc">abc (standard vector)</button>
+      <button class="chip" data-sample="">empty string</button>
+      <button class="chip" data-sample="hello world">hello world</button>
+      <button class="chip" data-sample="你好,世界!">Chinese</button>
+      <button class="chip" data-sample="abcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcd">64×"abcd" (standard vector)</button>
+      <button class="chip" data-long="1">multi-block long text</button>
+    </div>
+    <div class="stats" id="input-stats"></div>
+  </section>
+
+  <section id="controls" class="hidden">
+    <div class="row">
+      <button id="btn-first" title="Back to start">⏮</button>
+      <button id="btn-prev" title="Previous step (←)">◀ Prev</button>
+      <button id="btn-play" class="play" title="Autoplay (Space)">▶ Play</button>
+      <button id="btn-next" title="Next step (→)">Next ▶</button>
+      <button id="btn-last" title="Jump to result">⏭</button>
+      <div id="progress-track"><div id="progress-bar"></div></div>
+      <span id="step-label" class="mono">0 / 0</span>
+      <label class="hint">Speed
+        <select id="speed-select">
+          <option value="1600">0.5×</option>
+          <option value="800" selected>1×</option>
+          <option value="400">2×</option>
+          <option value="160">5×</option>
+          <option value="50">20×</option>
+        </select>
+      </label>
+      <label class="hint"><input type="checkbox" id="chk-skip" checked /> Skip repetitive steps when playing</label>
+    </div>
+    <div id="step-title"></div>
+    <div id="phase-nav"></div>
+    <div class="hint" style="margin-top:8px">Shortcuts: <span class="kbd">←</span> prev <span class="kbd">→</span> next <span class="kbd">Space</span> play/pause</div>
+  </section>
+
+  <section class="card hidden" id="stage-card">
+    <h2><span class="no">2</span>Computation walkthrough <span class="hint" id="stage-phase-tag"></span></h2>
+    <div id="stage"></div>
+  </section>
+
+  <section class="card hidden" id="result-card">
+    <h2><span class="no">3</span>Final SM3 digest (256 bits / 64 hex characters)</h2>
+    <div class="hash-out" id="hash-out"></div>
+    <div class="row mt">
+      <button id="btn-copy">📋 Copy digest</button>
+      <span class="hint" id="result-meta"></span>
+    </div>
+    <div id="verify-line"></div>
+    <table class="h-table" id="h-table"></table>
+  </section>
+
+  <section class="card">
+    <details class="algo">
+      <summary>📖 SM3 at a glance (formulas &amp; constant origins)</summary>
+      <div class="formula" style="margin-top:12px" id="algo-formula"></div>
+      <p class="note">The IV is fixed by the standard: <code>7380166f 4914b2b9 172442d7 da8a0600 a96f30bc 163138aa e38dee4d b0fb0e4e</code>. The round constant is <code>T_j = 79cc4519</code> for j = 0…15 and <code>7a879d8a</code> for j = 16…63, rotated left by j before use. All additions are modulo 2³². Padding matches SHA-256: append one <code>0x80</code>, then <code>0x00</code> bytes until length ≡ 56 (mod 64), then the original <strong>bit length</strong> as a 64-bit big-endian integer. Key differences from SHA-256: two message arrays (W and W′), permutation P₁ in expansion, dual feedback paths SS1/SS2, extra register rotations (B≪9, F≪19), P₀ on the E path, and the block update uses <strong>XOR instead of addition</strong>.</p>
+    </details>
+  </section>
+
+  <footer>Pure front-end implementation — no network requests; your input never leaves the browser. The engine passes the GB/T 32905-2016 standard test vectors ("abc" and 64 repetitions of "abcd") and randomized cross-checks against Node crypto (OpenSSL SM3). References: GB/T 32905-2016 <em>Information security technology — SM3 cryptographic hash algorithm</em>; GM/T 0004-2012; RFC 8998 (SM cipher suites in TLS 1.3).</footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="sm3.js"></script>
+<script>
+(function () {
+  'use strict';
+  var V = window.SM3Viz;
+  var $ = function (id) { return document.getElementById(id); };
+  var enc = new TextEncoder();
+
+  var trace = null, steps = [], cur = -1, playing = false, timer = null, inputText = '';
+
+  // Known-answer vectors from GB/T 32905-2016 (used for in-page verification)
+  var KNOWN_VECTORS = {
+    'abc': '66c7f0f462eeedd9d1f2d46bdc10e4e24167c4875cf2f7a2297da02b8f4ba8e0',
+    'abcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcdabcd': 'debe9ff92275b8a138604889c18e5a4d6fdb70e5387e5765293dcba39c0c5732',
+    '': '1ab21d8355cfa17f8e61194831e81a8f22bec8c728fefb747ed035eb5082aa2b'
+  };
+
+  function el(tag, cls, html) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (html !== undefined) e.innerHTML = html;
+    return e;
+  }
+  function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function h32(x) { return V.hex32(x); }
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._tm); t._tm = setTimeout(function(){ t.classList.remove('show'); }, 1600);
+  }
+  function byteChar(b) {
+    if (b >= 33 && b <= 126) return String.fromCharCode(b);
+    if (b === 32) return '␣';
+    return '·';
+  }
+  var HNAMES = ['V₀','V₁','V₂','V₃','V₄','V₅','V₆','V₇'];
+  var RNAMES = ['A','B','C','D','E','F','G','H'];
+
+  function regsRow(values, names, changedIdx, srcTags) {
+    var box = el('div', 'regs');
+    for (var i = 0; i < values.length; i++) {
+      var r = el('div', 'reg' + (changedIdx && changedIdx.indexOf(i) >= 0 ? ' changed' : ''));
+      r.appendChild(el('div', 'name', names[i]));
+      r.appendChild(el('div', 'val mono', h32(values[i])));
+      r.appendChild(el('small', 'src-tag', srcTags && srcTags[i] ? srcTags[i] : ''));
+      box.appendChild(r);
+    }
+    return box;
+  }
+  function bytesGrid(bytes, classify, showChars) {
+    var g = el('div', 'bytes-grid');
+    for (var i = 0; i < bytes.length; i++) {
+      var kind = classify ? classify(i) : 'orig';
+      var c = el('div', 'byte-cell ' + kind, V.hex8(bytes[i]));
+      if (showChars) c.appendChild(el('span', 'ch', esc(byteChar(bytes[i]))));
+      c.title = 'Byte #' + i + ' = 0x' + V.hex8(bytes[i]) + ' (' + bytes[i] + ')';
+      g.appendChild(c);
+    }
+    return g;
+  }
+  function paddedLegend() {
+    var lg = el('div', 'legend');
+    lg.innerHTML =
+      '<span><i style="background:rgba(79,140,255,.5)"></i>original message bytes</span>' +
+      '<span><i style="background:var(--amber)"></i>0x80 end marker</span>' +
+      '<span><i style="background:#39466b"></i>zero padding 0x00</span>' +
+      '<span><i style="background:var(--pink)"></i>64-bit bit length (big-endian)</span>';
+    return lg;
+  }
+  function padClassify(info) {
+    return function (i) {
+      if (i < info.originalByteLen) return 'orig';
+      if (i === info.originalByteLen) return 'marker';
+      if (i >= info.totalBytes - 8) return 'len';
+      return 'zero';
+    };
+  }
+  function blockFrame(title, right, content) {
+    var f = el('div', 'block-frame');
+    var t = el('div', 'bf-title');
+    t.appendChild(el('span', '', title));
+    if (right) t.appendChild(el('span', 'mono', right));
+    f.appendChild(t); f.appendChild(content);
+    return f;
+  }
+  function wGrid(block, upto, current) {
+    var g = el('div', 'w-grid');
+    for (var t = 0; t < 68; t++) {
+      var sc = block.schedule[t];
+      var cls = 'w-cell ' + sc.kind;
+      if (t > upto) cls += ' future';
+      if (t === current) cls += ' current';
+      var c = el('div', cls);
+      c.appendChild(el('span', 'idx', 'W' + t));
+      c.appendChild(el('span', 'v', t <= upto ? h32(sc.value) : '········'));
+      g.appendChild(c);
+    }
+    return g;
+  }
+  function wpGrid(block, upto, current) {
+    var g = el('div', 'w-grid');
+    for (var t = 0; t < 64; t++) {
+      var cls = 'w-cell wp';
+      if (t > upto) cls += ' future';
+      if (t === current) cls += ' current';
+      var c = el('div', cls);
+      c.appendChild(el('span', 'idx', 'W\u2032' + t));
+      c.appendChild(el('span', 'v', t <= upto ? h32(block.Wp[t]) : '········'));
+      g.appendChild(c);
+    }
+    return g;
+  }
+  function kv(k, v, cls) {
+    var d = el('div', 'kv' + (cls ? ' ' + cls : ''));
+    d.appendChild(el('span', 'k', k));
+    d.appendChild(el('span', 'v', v));
+    return d;
+  }
+  function expandable(box, rows) {
+    var ex = el('button', 'expand-btn', '▸ Show bit-level details');
+    var d = el('div', 'bit-detail hidden');
+    rows.forEach(function (r) { d.appendChild(kv(r[0], r[1])); });
+    ex.onclick = function () {
+      d.classList.toggle('hidden');
+      ex.textContent = d.classList.contains('hidden') ? '▸ Show bit-level details' : '▾ Hide bit-level details';
+    };
+    box.appendChild(ex); box.appendChild(d);
+  }
+
+  // ---------- steps ----------
+  function buildSteps() {
+    steps = [];
+    var info = trace.padInfo;
+
+    steps.push({
+      phaseKey: 'input', phase: 'Encoding', title: 'Step 1 · Encode the input text as UTF-8 bytes',
+      render: function (s) {
+        var shown = esc(inputText.length > 60 ? inputText.slice(0, 60) + '…' : inputText || '(empty string)');
+        s.appendChild(el('p', 'note', 'The input text (<code>' + shown + '</code>) is <b>' + info.originalByteLen + '</b> bytes / <b>' + info.bitLength + '</b> bits. ASCII characters take 1 byte; common CJK characters take 3 bytes. Each cell below is one byte (hex, with the character underneath):'));
+        if (trace.inputBytes.length === 0) s.appendChild(el('p', 'note', '(Empty input: there are no message bytes, but one full 512-bit block must still be padded.)'));
+        else s.appendChild(bytesGrid(trace.inputBytes, null, true));
+      }
+    });
+
+    steps.push({
+      phaseKey: 'pad', phase: 'Padding', title: 'Step 2 · Append the end marker 0x80 (binary 10000000)',
+      render: function (s) {
+        s.appendChild(el('p', 'note', 'SM3 requires the message length (in bits) ≡ 448 (mod 512), i.e. bytes ≡ 56 (mod 64) — the same rule as SHA-256. First append one <code>0x80</code> byte as the end-of-message marker:'));
+        var upto = info.originalByteLen + 1;
+        s.appendChild(bytesGrid(trace.paddedBytes.slice(0, upto), padClassify(info), false));
+        s.appendChild(el('p', 'note', 'Current length: ' + upto + ' bytes.'));
+      }
+    });
+    steps.push({
+      phaseKey: 'pad', phase: 'Padding', title: 'Step 3 · Pad with 0x00 until length ≡ 56 (mod 64)',
+      render: function (s) {
+        s.appendChild(el('p', 'note', 'Append <code>' + info.zeroPadCount + '</code> more <code>0x00</code> bytes so the total reaches ' + (info.totalBytes - 8) + ' bytes (≡ 56 mod 64), leaving 8 bytes for the length field:'));
+        s.appendChild(bytesGrid(trace.paddedBytes.slice(0, info.totalBytes - 8), padClassify(info), false));
+        s.appendChild(paddedLegend());
+      }
+    });
+    steps.push({
+      phaseKey: 'pad', phase: 'Padding', title: 'Step 4 · Append the 64-bit big-endian bit length — padding complete',
+      render: function (s) {
+        var hexLen = info.bitLengthHi.toString(16).padStart(8,'0') + info.bitLengthLo.toString(16).padStart(8,'0');
+        s.appendChild(el('p', 'note', 'The original message is <b>' + info.bitLength + '</b> bits long = <code>0x' + hexLen + '</code>, written big-endian into the last 8 bytes. After padding there are <b>' + info.totalBytes + '</b> bytes, split into exactly <b>' + info.blockCount + '</b> 512-bit (64-byte) block(s):'));
+        s.appendChild(paddedLegend());
+        for (var b = 0; b < info.blockCount; b++) {
+          (function (b) {
+            var slice = trace.paddedBytes.slice(b * 64, (b + 1) * 64);
+            var cls = function (i) { return padClassify(info)(b * 64 + i); };
+            s.appendChild(blockFrame('Block B⁽' + (b+1) + '⁾ (bytes ' + b*64 + ' – ' + (b*64+63) + ')', '64 bytes = 512 bits', bytesGrid(slice, cls, false)));
+          })(b);
+        }
+      }
+    });
+
+    for (var bi = 0; bi < trace.blocks.length; bi++) {
+      (function (bi) {
+        var blk = trace.blocks[bi];
+        var tag = trace.blocks.length > 1 ? 'Block ' + (bi+1) + '/' + trace.blocks.length + ' · ' : '';
+        var ph = 'Block ' + (bi + 1);
+        var phKey = 'block-' + bi;
+
+        steps.push({
+          phaseKey: phKey, phase: ph, title: tag + 'Initialize: A…H ← current chaining values V₀…V₇',
+          render: function (s) {
+            s.appendChild(el('p', 'note', bi === 0
+              ? 'The first block uses the standard IV defined in GB/T 32905-2016. Load it into the 8 working registers A…H:'
+              : 'This block starts from the chaining values V⁽' + bi + '⁾ produced by the previous block:'));
+            s.appendChild(regsRow(blk.startH, HNAMES));
+            s.appendChild(el('p', 'note', '↓ copied into the working registers'));
+            s.appendChild(regsRow(blk.startH, RNAMES));
+          }
+        });
+
+        steps.push({
+          phaseKey: phKey, phase: ph, title: tag + 'Message expansion ①: map the first 64 bytes directly to W₀…W₁₅',
+          render: function (s) {
+            s.appendChild(el('p', 'note', 'Split the 512-bit block into 4-byte (32-bit, big-endian) words to obtain the first 16 words W₀…W₁₅:'));
+            s.appendChild(wGrid(blk, 15, -1));
+            var f = el('div', 'formula');
+            f.innerHTML = '<span class="op">e.g.</span> W₀ = <span class="hl">' +
+              blk.bytes.slice(0,4).map(V.hex8).join(' ') + '</span><sub>(16)</sub> <span class="op">→</span> <span class="res">0x' + h32(blk.words[0]) + '</span>';
+            s.appendChild(f);
+          }
+        });
+
+        for (var t = 16; t < 68; t++) {
+          (function (t) {
+            var sc = blk.schedule[t], p = sc.parts;
+            steps.push({
+              phaseKey: phKey, phase: ph,
+              title: tag + 'Message expansion ②: W' + t + ' = P₁(W' + (t-16) + ' ⊕ W' + (t-9) + ' ⊕ ROTL¹⁵(W' + (t-3) + ')) ⊕ ROTL⁷(W' + (t-13) + ') ⊕ W' + (t-6),
+              wCalc: true, milestone: t % 16 === 0,
+              render: function (s) {
+                var f = el('div', 'formula');
+                f.innerHTML =
+                  'W<sub>' + t + '</sub> <span class="op">= P₁(</span><span class="w">W' + (t-16) + '</span> <span class="op">⊕</span> <span class="w">W' + (t-9) + '</span> <span class="op">⊕ ROTL¹⁵(</span><span class="w">W' + (t-3) + '</span><span class="op">) ) ⊕ ROTL⁷(</span><span class="w">W' + (t-13) + '</span><span class="op">) ⊕</span> <span class="w">W' + (t-6) + '</span><br>' +
+                  '<span class="op">inner XOR =</span> <span class="hl">' + h32(p.w16) + '</span> <span class="op">⊕</span> <span class="hl">' + h32(p.w9) + '</span> <span class="op">⊕</span> <span class="hl">' + h32(p.rotW3_15) + '</span> <span class="op">=</span> <span class="hl">' + h32(p.xor) + '</span><br>' +
+                  '<span class="op">P₁(x) = x ⊕ ROTL¹⁵(x) ⊕ ROTL²³(x) =</span> <span class="hl">' + h32(p.p1) + '</span><br>' +
+                  'W<sub>' + t + '</sub> <span class="op">=</span> <span class="hl">' + h32(p.p1) + '</span> <span class="op">⊕</span> <span class="hl">' + h32(p.rotW13_7) + '</span> <span class="op">⊕</span> <span class="hl">' + h32(p.w6) + '</span> <span class="op">=</span> <span class="res">' + h32(sc.value) + '</span>';
+                s.appendChild(f);
+                var det = el('div', 'bit-detail');
+                det.appendChild(kv('ROTL¹⁵(W' + (t-3) + ')', h32(p.rotW3_15)));
+                det.appendChild(kv('ROTL¹⁵(inner XOR)', h32(p.p1Rot15)));
+                det.appendChild(kv('ROTL²³(inner XOR)', h32(p.p1Rot23)));
+                det.appendChild(kv('ROTL⁷(W' + (t-13) + ')', h32(p.rotW13_7)));
+                s.appendChild(det);
+                s.appendChild(wGrid(blk, t, t));
+              }
+            });
+          })(t);
+        }
+
+        steps.push({
+          phaseKey: phKey, phase: ph, title: tag + 'Message expansion ③: derive W\u2032₀…W\u2032₆₃ = Wⱼ ⊕ Wⱼ₊₄',
+          render: function (s) {
+            s.appendChild(el('p', 'note', 'SM3 uses a second message array in the compression function: each W\u2032ⱼ is the XOR of two W words four positions apart. This extra diffusion layer has no counterpart in SHA-256:'));
+            var f = el('div', 'formula');
+            f.innerHTML = '<span class="op">e.g.</span> W\u2032₀ = W₀ ⊕ W₄ = <span class="hl">' + h32(blk.schedule[0].value) + '</span> ⊕ <span class="hl">' + h32(blk.schedule[4].value) + '</span> = <span class="res">' + h32(blk.Wp[0]) + '</span>';
+            s.appendChild(f);
+            s.appendChild(wpGrid(blk, 63, -1));
+          }
+        });
+
+        for (var j = 0; j < 64; j++) {
+          (function (j) {
+            var rd = blk.rounds[j];
+            var ffFormula = j < 16 ? 'FFⱼ(A,B,C) = A ⊕ B ⊕ C' : 'FFⱼ(A,B,C) = (A∧B) ∨ (A∧C) ∨ (B∧C)';
+            var ggFormula = j < 16 ? 'GGⱼ(E,F,G) = E ⊕ F ⊕ G' : 'GGⱼ(E,F,G) = (E∧F) ∨ (¬E∧G)';
+            steps.push({
+              phaseKey: phKey, phase: ph,
+              title: tag + 'Compression round ' + j + '/63: SS1/SS2 feedback, TT1 = FF + D + SS2 + W\u2032' + j + ', TT2 = GG + H + SS1 + W' + j,
+              roundIndex: j, milestone: j === 16 || j === 32 || j === 48,
+              render: function (s) {
+                s.appendChild(el('p', 'note', (j < 16
+                  ? 'Rounds 0–15 use the XOR forms of FF/GG and T = 79cc4519.'
+                  : 'Rounds 16–63 use the majority/choice forms of FF/GG and T = 7a879d8a.') + ' Round input registers:'));
+                s.appendChild(regsRow(rd.before, RNAMES, null, ['ROTL¹², FF','FF, ROTL⁹','FF, →D','→TT1','SS1, GG','GG, ROTL¹⁹','GG, →H','→TT2']));
+
+                var flow = el('div', 'flow');
+                var b1 = el('div', 'box');
+                b1.appendChild(el('h3', '', '① Rotation feedback SS1 / SS2'));
+                b1.appendChild(kv('ROTL¹²(A)', h32(rd.rotA12)));
+                b1.appendChild(kv('Tⱼ = ' + h32(rd.T) + ', ROTL' + rd.tjRotAmt + '(Tⱼ)', h32(rd.tjRot), 'hl'));
+                b1.appendChild(kv('E', h32(rd.before[4])));
+                b1.appendChild(kv('ROTL¹²(A) + E + ROTLʲ(Tⱼ) (mod 2³²)', h32(rd.innerSum)));
+                b1.appendChild(kv('SS1 = ROTL⁷(sum)', h32(rd.SS1), 'sum'));
+                b1.appendChild(kv('SS2 = SS1 ⊕ ROTL¹²(A)', h32(rd.SS2), 'sum'));
+
+                var b2 = el('div', 'box t2');
+                b2.appendChild(el('h3', '', '② TT1 / TT2 and permutations'));
+                b2.appendChild(kv(ffFormula, h32(rd.FF)));
+                b2.appendChild(kv(ggFormula, h32(rd.GG)));
+                b2.appendChild(kv('W' + j + ' (message word)', h32(rd.W), 'hl'));
+                b2.appendChild(kv('W\u2032' + j + ' = W' + j + ' ⊕ W' + (j+4), h32(rd.Wp), 'hl'));
+                b2.appendChild(kv('TT1 = FF + D + SS2 + W\u2032' + j + ' (mod 2³²)', h32(rd.TT1), 'sum'));
+                b2.appendChild(kv('TT2 = GG + H + SS1 + W' + j + ' (mod 2³²)', h32(rd.TT2), 'sum'));
+                b2.appendChild(kv('P₀(TT2) = TT2 ⊕ ROTL⁹(TT2) ⊕ ROTL¹⁷(TT2)', h32(rd.after[4]), 'sum'));
+                var detRows = j < 16
+                  ? [['A ⊕ B', h32(rd.detail.aXorB)], ['(A ⊕ B) ⊕ C = FF', h32(rd.FF)], ['E ⊕ F', h32(rd.detail.eXorF)], ['(E ⊕ F) ⊕ G = GG', h32(rd.GG)], ['ROTL⁹(TT2)', h32(rd.p0Rot9)], ['ROTL¹⁷(TT2)', h32(rd.p0Rot17)]]
+                  : [['A ∧ B', h32(rd.detail.aAndB)], ['A ∧ C', h32(rd.detail.aAndC)], ['B ∧ C', h32(rd.detail.bAndC)], ['E ∧ F', h32(rd.detail.eAndF)], ['¬E ∧ G', h32(rd.detail.notEAndG)], ['ROTL⁹(TT2)', h32(rd.p0Rot9)], ['ROTL¹⁷(TT2)', h32(rd.p0Rot17)]];
+                expandable(b2, detRows);
+                flow.appendChild(b1); flow.appendChild(b2);
+                s.appendChild(flow);
+
+                s.appendChild(el('p', 'note', 'Register update: <code>A←TT1, B←A, C←ROTL⁹(B), D←C, E←P₀(TT2), F←E, G←ROTL¹⁹(F), H←G</code> (green = newly computed values):'));
+                s.appendChild(regsRow(rd.after, RNAMES, [0, 2, 4, 6], ['TT1', 'old A', 'ROTL⁹(old B)', 'old C', 'P₀(TT2)', 'old E', 'ROTL¹⁹(old F)', 'old G']));
+              }
+            });
+          })(j);
+        }
+
+        steps.push({
+          phaseKey: phKey, phase: ph, title: tag + 'Block done: new chaining values Vᵢ ← register ⊕ Vᵢ (XOR!)',
+          render: function (s) {
+            s.appendChild(el('p', 'note', 'Unlike SHA-256 (which adds), SM3 combines the working registers with the block-start values using <b>XOR</b>: V⁽' + (bi+1) + '⁾ = ABCDEFGH ⊕ V⁽' + bi + '⁾. ' + (bi < trace.blocks.length - 1 ? 'The result becomes the initial state of the next block:' : 'This is the final hash state:')));
+            var tbl = el('table', 'h-table');
+            var rows = '<tr><th>i</th><th>Vᵢ at block start</th><th>register (after 64 rounds)</th><th>= XOR result</th></tr>';
+            for (var i = 0; i < 8; i++) {
+              rows += '<tr><td>' + HNAMES[i] + '</td><td>' + h32(blk.startH[i]) + '</td><td>' + RNAMES[i] + ' = ' + h32(blk.workingEnd[i]) + '</td><td style="color:var(--green);font-weight:700">' + h32(blk.endH[i]) + '</td></tr>';
+            }
+            tbl.innerHTML = rows;
+            s.appendChild(tbl);
+            s.appendChild(regsRow(blk.endH, HNAMES, [0,1,2,3,4,5,6,7]));
+          }
+        });
+      })(bi);
+    }
+
+    steps.push({
+      phaseKey: 'final', phase: 'Result', title: 'Output: concatenate V₀…V₇ into the 256-bit digest',
+      isFinal: true,
+      render: function (s) {
+        s.appendChild(el('p', 'note', 'Convert the final eight 32-bit words to hexadecimal in order (big-endian) and concatenate them — the 64-hex-character SM3 digest:'));
+        var out = el('div', 'hash-out');
+        out.innerHTML = trace.finalH.map(function (x) { return '<span class="hgroup">' + h32(x) + '</span>'; }).join('');
+        s.appendChild(out);
+        s.appendChild(el('p', 'note', 'The full result is in the “Final SM3 digest” card below. Flipping any single input bit flips about half of the output bits (avalanche effect).'));
+      }
+    });
+    return steps;
+  }
+
+  // ---------- navigation ----------
+  function phaseList() {
+    var seen = [], map = {};
+    steps.forEach(function (st, i) {
+      if (!(st.phaseKey in map)) { map[st.phaseKey] = { first: i, name: st.phase }; seen.push(st.phaseKey); }
+    });
+    return seen.map(function (k) { return { key: k, name: map[k].name, first: map[k].first }; });
+  }
+  function renderPhaseNav() {
+    var nav = $('phase-nav'); nav.innerHTML = '';
+    phaseList().forEach(function (p) {
+      var b = el('button', '', esc(p.name));
+      b.dataset.first = p.first;
+      b.onclick = function () { stopPlay(); goTo(p.first); };
+      nav.appendChild(b);
+    });
+  }
+  function markPhaseNav() {
+    var activeFirst = -1;
+    phaseList().forEach(function (p) { if (p.first <= cur) activeFirst = p.first; });
+    $('phase-nav').querySelectorAll('button').forEach(function (b) {
+      b.classList.toggle('active', parseInt(b.dataset.first, 10) === activeFirst);
+    });
+  }
+  function goTo(i) {
+    if (!steps.length) return;
+    cur = Math.max(0, Math.min(steps.length - 1, i));
+    var st = steps[cur];
+    var stage = $('stage');
+    stage.innerHTML = '';
+    stage.classList.remove('fade-in'); void stage.offsetWidth; stage.classList.add('fade-in');
+    st.render(stage);
+    $('stage-phase-tag').textContent = '· ' + st.phase;
+    $('step-title').textContent = st.title;
+    $('step-label').textContent = (cur + 1) + ' / ' + steps.length;
+    $('progress-bar').style.width = ((cur + 1) / steps.length * 100) + '%';
+    $('btn-prev').disabled = cur === 0;
+    $('btn-first').disabled = cur === 0;
+    $('btn-next').disabled = cur === steps.length - 1;
+    $('btn-last').disabled = cur === steps.length - 1;
+    markPhaseNav();
+    var showResult = !!st.isFinal;
+    $('result-card').classList.toggle('hidden', !showResult);
+    if (showResult) fillResult();
+    if (cur === steps.length - 1 && playing) stopPlay();
+  }
+  function next() { if (cur < steps.length - 1) goTo(cur + 1); }
+  function prev() { if (cur > 0) goTo(cur - 1); }
+
+  function nextMilestone() {
+    var i = cur + 1;
+    while (i < steps.length - 1) {
+      var st = steps[i];
+      if (st.milestone || (st.roundIndex === undefined && !st.wCalc)) break;
+      i++;
+    }
+    goTo(i);
+  }
+
+  function tick() {
+    if (!playing) return;
+    if (cur >= steps.length - 1) { stopPlay(); return; }
+    if ($('chk-skip').checked) nextMilestone(); else next();
+    if (cur >= steps.length - 1) { stopPlay(); return; }
+    timer = setTimeout(tick, parseInt($('speed-select').value, 10));
+  }
+  function startPlay() {
+    if (cur >= steps.length - 1) goTo(0);
+    playing = true;
+    $('btn-play').textContent = '⏸ Pause';
+    timer = setTimeout(tick, 250);
+  }
+  function stopPlay() {
+    playing = false;
+    clearTimeout(timer);
+    $('btn-play').textContent = '▶ Play';
+  }
+
+  // ---------- result ----------
+  function fillResult() {
+    $('hash-out').innerHTML = trace.finalH.map(function (x) { return '<span class="hgroup">' + h32(x) + '</span>'; }).join('');
+    $('result-meta').textContent = 'Input ' + trace.padInfo.originalByteLen + ' bytes · ' + trace.padInfo.blockCount + ' block(s) · ' + (trace.padInfo.blockCount * 64) + ' compression rounds';
+    var rows = '<tr><th>Word</th>' + trace.finalH.map(function (_, i) { return '<th>' + HNAMES[i] + '</th>'; }).join('') + '</tr>';
+    rows += '<tr><td>Hex</td>' + trace.finalH.map(function (x) { return '<td style="color:var(--green)">' + h32(x) + '</td>'; }).join('') + '</tr>';
+    $('h-table').innerHTML = rows;
+    var vl = $('verify-line');
+    // WebCrypto has no SM3; verify against the standard known-answer vectors when applicable.
+    if (Object.prototype.hasOwnProperty.call(KNOWN_VECTORS, inputText)) {
+      var ref = KNOWN_VECTORS[inputText];
+      vl.innerHTML = ref === trace.finalHash
+        ? '<div class="verify-ok">✔ Matches the GB/T 32905-2016 standard test vector for this exact input — identical result</div>'
+        : '<div class="verify-bad">✘ Mismatch with the standard test vector! This page: ' + trace.finalHash + ' / expected: ' + ref + '</div>';
+    } else {
+      vl.innerHTML = '<span class="hint">(WebCrypto does not provide SM3. The engine was verified offline against the GB/T 32905-2016 test vectors and randomized cross-checks with OpenSSL SM3. Type <code>abc</code> or the 64×"abcd" sample to see an in-page known-answer check.)</span>';
+    }
+  }
+
+  function renderStats() {
+    if (!trace) return;
+    var info = trace.padInfo;
+    $('input-stats').innerHTML =
+      '<span class="stat">Input <b>' + info.originalByteLen + '</b> bytes / <b>' + info.bitLength + '</b> bits</span>' +
+      '<span class="stat">Padded <b>' + info.totalBytes + '</b> bytes</span>' +
+      '<span class="stat">Blocks <b>' + info.blockCount + '</b></span>' +
+      '<span class="stat">Total rounds <b>' + (info.blockCount * 64) + '</b></span>' +
+      '<span class="stat">Demo steps <b>' + steps.length + '</b></span>';
+  }
+
+  function build() {
+    stopPlay();
+    inputText = $('msg-input').value;
+    var bytes = Array.from(enc.encode(inputText));
+    if (bytes.length > 4096) {
+      toast('Demo supports up to 4096 bytes; input truncated');
+      bytes = bytes.slice(0, 4096);
+      inputText = new TextDecoder().decode(new Uint8Array(bytes));
+    }
+    trace = V.buildTrace(bytes);
+    buildSteps();
+    renderStats();
+    $('controls').classList.remove('hidden');
+    $('stage-card').classList.remove('hidden');
+    $('result-card').classList.add('hidden');
+    renderPhaseNav();
+    goTo(0);
+    $('controls').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  $('algo-formula').innerHTML =
+'<span class="op">// Boolean functions (⊕ XOR, ∧ AND, ∨ OR, ¬ NOT, ROTLⁿ rotate left by n)</span>\n' +
+'FFⱼ(X,Y,Z) = X ⊕ Y ⊕ Z                    <span class="op">// j = 0…15</span>\n' +
+'FFⱼ(X,Y,Z) = (X∧Y) ∨ (X∧Z) ∨ (Y∧Z)        <span class="op">// j = 16…63 (majority)</span>\n' +
+'GGⱼ(X,Y,Z) = X ⊕ Y ⊕ Z                    <span class="op">// j = 0…15</span>\n' +
+'GGⱼ(X,Y,Z) = (X∧Y) ∨ (¬X∧Z)               <span class="op">// j = 16…63 (choice)</span>\n' +
+'P₀(X) = X ⊕ ROTL⁹(X) ⊕ ROTL¹⁷(X)\n' +
+'P₁(X) = X ⊕ ROTL¹⁵(X) ⊕ ROTL²³(X)\n\n' +
+'<span class="op">// Message expansion: j = 16…67, then W\u2032ⱼ = Wⱼ ⊕ Wⱼ₊₄ (j = 0…63)</span>\n' +
+'Wⱼ = P₁(Wⱼ₋₁₆ ⊕ Wⱼ₋₉ ⊕ ROTL¹⁵(Wⱼ₋₃)) ⊕ ROTL⁷(Wⱼ₋₁₃) ⊕ Wⱼ₋₆\n\n' +
+'<span class="op">// Compression round j = 0…63 (additions mod 2³²; Tⱼ = 79cc4519 / 7a879d8a)</span>\n' +
+'SS1 = ROTL⁷(ROTL¹²(A) + E + ROTLʲ(Tⱼ))\n' +
+'SS2 = SS1 ⊕ ROTL¹²(A)\n' +
+'TT1 = FFⱼ(A,B,C) + D + SS2 + W\u2032ⱼ\n' +
+'TT2 = GGⱼ(E,F,G) + H + SS1 + Wⱼ\n' +
+'A←TT1  B←A  C←ROTL⁹(B)  D←C\n' +
+'E←P₀(TT2)  F←E  G←ROTL¹⁹(F)  H←G\n\n' +
+'<span class="op">// After each block — XOR, not addition!</span>\n' +
+'V⁽ⁱ⁺¹⁾ = ABCDEFGH ⊕ V⁽ⁱ⁾';
+
+  $('btn-build').onclick = build;
+  $('btn-next').onclick = function () { stopPlay(); next(); };
+  $('btn-prev').onclick = function () { stopPlay(); prev(); };
+  $('btn-first').onclick = function () { stopPlay(); goTo(0); };
+  $('btn-last').onclick = function () { stopPlay(); goTo(steps.length - 1); };
+  $('btn-play').onclick = function () { playing ? stopPlay() : startPlay(); };
+  $('speed-select').onchange = function () { if (playing) { clearTimeout(timer); timer = setTimeout(tick, parseInt(this.value, 10)); } };
+  $('btn-copy').onclick = function () {
+    if (!trace) return;
+    var txt = trace.finalHash;
+    function ok() { toast('Digest copied to clipboard'); }
+    function fallbackCopy() {
+      var ta = document.createElement('textarea');
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(ok, function () { fallbackCopy(); ok(); });
+    } else { fallbackCopy(); ok(); }
+  };
+  document.querySelectorAll('button.chip[data-sample]').forEach(function (b) {
+    b.onclick = function () { $('msg-input').value = b.dataset.sample; build(); };
+  });
+  document.querySelector('button.chip[data-long]').onclick = function () {
+    $('msg-input').value = 'SM3 splits the message into 512-bit blocks and compresses them one by one. This paragraph is longer than 55 bytes, so after padding it spans multiple blocks — watch how the chaining values are passed from one block to the next.';
+    build();
+  };
+  document.addEventListener('keydown', function (e) {
+    if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (!steps.length) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); stopPlay(); next(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stopPlay(); prev(); }
+    else if (e.key === ' ') { e.preventDefault(); playing ? stopPlay() : startPlay(); }
+  });
+
+  build();
+})();
+</script>
+</body>
+</html>

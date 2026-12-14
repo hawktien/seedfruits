@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SHA-256 Step-by-Step Visualizer</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --panel: #121a30;
+    --panel2: #0e1526;
+    --line: #24304f;
+    --text: #dbe4ff;
+    --muted: #8fa0c9;
+    --accent: #4f8cff;
+    --accent2: #22d3ee;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --pink: #f472b6;
+    --violet: #a78bfa;
+    --red: #f87171;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background-image: radial-gradient(1200px 500px at 80% -10%, rgba(79,140,255,.14), transparent 60%),
+                      radial-gradient(900px 400px at 0% 0%, rgba(34,211,238,.08), transparent 55%);
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px 60px; }
+  header .head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 26px; letter-spacing: .5px; }
+  header h1 .badge { font-size: 12px; vertical-align: middle; background: linear-gradient(90deg,var(--accent),var(--accent2)); color:#04102a; padding:3px 10px; border-radius: 999px; margin-left: 10px; font-weight: 700; }
+  header p.sub { color: var(--muted); margin: 8px 0 0; font-size: 14px; line-height: 1.7; }
+  #btn-lang { flex: none; font-size: 13.5px; padding: 8px 14px; border-radius: 999px; border-color: var(--accent); color: var(--accent2); font-weight: 600; }
+  #btn-lang:hover { background: rgba(79,140,255,.12); color: #fff; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-top: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 16px; display:flex; align-items:center; gap:8px; }
+  .card h2 .no { display:inline-flex; width:24px; height:24px; border-radius:8px; background:var(--accent); color:#fff; align-items:center; justify-content:center; font-size:13px; flex:none; }
+  textarea {
+    width: 100%; min-height: 88px; resize: vertical; background: var(--panel2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 15px; line-height: 1.6;
+    font-family: inherit; outline: none;
+  }
+  textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79,140,255,.18); }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .row.mt { margin-top: 12px; }
+  button {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px;
+    padding: 9px 16px; font-size: 14px; cursor: pointer; transition: all .15s; font-family: inherit;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .38; cursor: not-allowed; }
+  button.primary { background: linear-gradient(90deg, var(--accent), #3b6fe0); border: none; color: #fff; font-weight: 600; }
+  button.primary:hover:not(:disabled) { filter: brightness(1.12); color:#fff; }
+  button.play { background: linear-gradient(90deg, #0ea5a0, var(--accent2)); border: none; color: #04102a; font-weight: 700; }
+  button.chip { padding: 5px 12px; font-size: 12.5px; border-radius: 999px; color: var(--muted); }
+  button.chip:hover { color: var(--text); }
+  .hint { color: var(--muted); font-size: 12.5px; }
+  select, input[type=range] { accent-color: var(--accent); }
+  select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 13px; }
+  .stats { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .stat { background: var(--panel2); border:1px solid var(--line); padding:5px 12px; border-radius:999px; font-size:12.5px; color:var(--muted); }
+  .stat b { color: var(--text); font-family: var(--mono); font-weight:600; }
+
+  /* 控制条 */
+  #controls { position: sticky; top: 0; z-index: 50; background: rgba(11,16,32,.92); backdrop-filter: blur(8px); border:1px solid var(--line); border-radius: 14px; padding: 12px 16px; margin-top: 16px; }
+  #controls .row { gap: 8px; }
+  #progress-track { flex: 1 1 160px; height: 8px; background: var(--panel2); border-radius: 999px; overflow: hidden; border: 1px solid var(--line); min-width: 120px; }
+  #progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .18s; }
+  #step-label { font-size: 13px; color: var(--muted); font-family: var(--mono); white-space: nowrap; }
+  #step-title { font-size: 14px; font-weight: 600; color: var(--accent2); margin-top: 8px; }
+  .kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:5px; padding:0 5px; font-size:11px; font-family:var(--mono); color:var(--muted); }
+
+  /* 阶段导航 */
+  #phase-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  #phase-nav button { font-size: 12.5px; padding: 6px 12px; border-radius: 999px; }
+  #phase-nav button.active { border-color: var(--accent2); color: var(--accent2); background: rgba(34,211,238,.08); }
+
+  /* 通用可视化元素 */
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .bytes-grid { display: flex; flex-wrap: wrap; gap: 5px; }
+  .byte-cell { width: 34px; text-align: center; border-radius: 7px; padding: 4px 0 3px; font-family: var(--mono); font-size: 12.5px; border: 1px solid var(--line); background: var(--panel2); position: relative; }
+  .byte-cell .ch { display:block; font-size: 10px; color: var(--muted); margin-top: 1px; height: 12px; overflow: hidden; }
+  .byte-cell.orig { border-color: rgba(79,140,255,.55); background: rgba(79,140,255,.10); }
+  .byte-cell.marker { border-color: var(--amber); background: rgba(251,191,36,.14); color: var(--amber); }
+  .byte-cell.zero { color: #5a6a92; }
+  .byte-cell.len { border-color: var(--pink); background: rgba(244,114,182,.12); color: var(--pink); }
+  .legend { display:flex; flex-wrap:wrap; gap:14px; font-size:12px; color:var(--muted); margin: 10px 0; }
+  .legend i { display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+  .block-frame { border: 1px dashed var(--line); border-radius: 12px; padding: 10px; margin-top: 10px; }
+  .block-frame > .bf-title { font-size: 12px; color: var(--muted); margin-bottom: 8px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;}
+  .formula { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-family: var(--mono); font-size: 13.5px; line-height: 2; overflow-x: auto; }
+  .formula .op { color: var(--muted); }
+  .formula .hl { color: var(--accent2); font-weight: 600; }
+  .formula .res { color: var(--green); font-weight: 700; }
+  .formula .k { color: var(--amber); }
+  .formula .w { color: var(--violet); }
+  .note { color: var(--muted); font-size: 13px; line-height: 1.8; margin: 10px 0 0; }
+  .note code, p code, li code { font-family: var(--mono); background: var(--panel2); border:1px solid var(--line); padding: 1px 6px; border-radius: 6px; font-size: 12.5px; color: var(--accent2); }
+
+  /* 寄存器 */
+  .regs { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; margin-top: 10px; }
+  .reg { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; text-align: center; transition: border-color .2s, background .2s; }
+  .reg .name { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .reg .val { font-family: var(--mono); font-size: 14.5px; margin-top: 3px; letter-spacing: .5px; }
+  .reg.changed { border-color: var(--green); background: rgba(52,211,153,.10); }
+  .reg.changed .val { color: var(--green); }
+  .reg.src { border-color: rgba(79,140,255,.6); }
+  .reg small.src-tag { display:block; font-size:10px; color:var(--accent); margin-top:2px; height: 12px; }
+
+  /* W 表格 */
+  .w-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 10px; }
+  .w-cell { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; font-family: var(--mono); font-size: 12.5px; display: flex; justify-content: space-between; gap: 6px; }
+  .w-cell .idx { color: var(--muted); }
+  .w-cell.direct .v { color: var(--accent); }
+  .w-cell.computed .v { color: var(--violet); }
+  .w-cell.current { border-color: var(--accent2); background: rgba(34,211,238,.10); box-shadow: 0 0 0 1px var(--accent2); }
+  .w-cell.future { opacity: .35; }
+
+  /* 轮数据流 */
+  .flow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  @media (max-width: 860px) { .flow { grid-template-columns: 1fr; } }
+  .flow .box { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .flow .box h3 { margin: 0 0 8px; font-size: 13.5px; color: var(--accent2); }
+  .flow .box.t2 h3 { color: var(--violet); }
+  .kv { display: flex; justify-content: space-between; gap: 10px; font-family: var(--mono); font-size: 13px; padding: 3px 0; border-bottom: 1px dashed rgba(36,48,79,.6); }
+  .kv:last-child { border-bottom: none; }
+  .kv .k { color: var(--muted); }
+  .kv .v { color: var(--text); }
+  .kv.sum .v { color: var(--green); font-weight: 700; }
+  .kv.hl .v { color: var(--amber); }
+  .expand-btn { font-size: 11.5px; padding: 3px 10px; margin-top: 8px; }
+  .bit-detail { margin-top: 8px; font-size: 12px; }
+  .bit-detail .kv { font-size: 12px; }
+
+  /* 结果 */
+  #result-card { border-color: rgba(52,211,153,.5); background: linear-gradient(180deg, rgba(52,211,153,.07), var(--panel) 55%); }
+  .hash-out { font-family: var(--mono); font-size: clamp(15px, 2.6vw, 24px); letter-spacing: 1px; color: var(--green); word-break: break-all; line-height: 1.8; font-weight: 600; }
+  .hash-out .hgroup { display: inline-block; padding: 2px 6px; margin: 2px; border-radius: 8px; background: rgba(52,211,153,.08); border: 1px solid rgba(52,211,153,.25); }
+  .verify-ok { color: var(--green); font-size: 13px; margin-top: 10px; }
+  .verify-bad { color: var(--red); font-size: 13px; margin-top: 10px; }
+  table.h-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+  table.h-table th, table.h-table td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; font-family: var(--mono); }
+  table.h-table th { color: var(--muted); font-weight: 600; background: var(--panel2); font-family: inherit; }
+  .hidden { display: none !important; }
+  .fade-in { animation: fadeIn .25s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  footer { margin-top: 28px; color: var(--muted); font-size: 12.5px; line-height: 1.8; border-top: 1px solid var(--line); padding-top: 14px; }
+  details.algo summary { cursor: pointer; color: var(--accent2); font-size: 14px; font-weight: 600; }
+  details.algo .formula { margin-top: 10px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #1c2a4a; border: 1px solid var(--accent); color: var(--text); padding: 9px 18px; border-radius: 999px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 99; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="head-row">
+      <h1><span data-i18n="title">SHA-256 Step-by-Step Visualizer</span><span class="badge">FIPS 180-4</span></h1>
+      <button id="btn-lang" title="Switch language / 切换语言">🌐 中文</button>
+    </div>
+    <p class="sub" data-i18n-html="subtitle">Enter any text and watch every step of SHA-256: UTF-8 encoding → padding → 512-bit blocks → message schedule (W₀…W₆₃) → 64 compression rounds → chaining-value update → final digest. Supports <strong>step-by-step</strong> viewing and <strong>autoplay</strong>; every intermediate value is genuinely computed.</p>
+  </header>
+
+  <!-- 输入区 -->
+  <section class="card" id="input-card">
+    <h2><span class="no">1</span><span data-i18n="inputTitle">Enter the message to hash</span></h2>
+    <textarea id="msg-input" placeholder="Type any text here, e.g. abc">abc</textarea>
+    <div class="row mt">
+      <button class="primary" id="btn-build" data-i18n="build">⚙ Build the computation</button>
+      <span class="hint" data-i18n="examples">Examples:</span>
+      <button class="chip" data-sample="abc">abc</button>
+      <button class="chip" data-sample="" data-i18n="sampleEmpty">empty string</button>
+      <button class="chip" data-sample="hello world">hello world</button>
+      <button class="chip" data-sample="你好,世界!" data-i18n="sampleChinese">Chinese</button>
+      <button class="chip" data-sample="The quick brown fox jumps over the lazy dog" data-i18n="sampleFox">classic pangram</button>
+      <button class="chip" data-long="1" data-i18n="sampleLong">multi-block long text</button>
+    </div>
+    <div class="stats" id="input-stats"></div>
+  </section>
+
+  <!-- 控制条 -->
+  <section id="controls" class="hidden">
+    <div class="row">
+      <button id="btn-first" data-i18n-title="tipFirst" title="Back to start">⏮</button>
+      <button id="btn-prev" data-i18n="prev" data-i18n-title="tipPrev" title="Previous step (←)">◀ Prev</button>
+      <button id="btn-play" class="play" data-i18n-title="tipPlay" title="Autoplay (Space)">▶ Play</button>
+      <button id="btn-next" data-i18n="next" data-i18n-title="tipNext" title="Next step (→)">Next ▶</button>
+      <button id="btn-last" data-i18n-title="tipLast" title="Jump to result">⏭</button>
+      <div id="progress-track"><div id="progress-bar"></div></div>
+      <span id="step-label" class="mono">0 / 0</span>
+      <label class="hint"><span data-i18n="speed">Speed</span>
+        <select id="speed-select">
+          <option value="1600">0.5×</option>
+          <option value="800" selected>1×</option>
+          <option value="400">2×</option>
+          <option value="160">5×</option>
+          <option value="50">20×</option>
+        </select>
+      </label>
+      <label class="hint"><input type="checkbox" id="chk-skip" checked /> <span data-i18n="skipRounds">Skip repetitive rounds when playing</span></label>
+    </div>
+    <div id="step-title"></div>
+    <div id="phase-nav"></div>
+    <div class="hint" style="margin-top:8px" data-i18n-html="shortcuts">Shortcuts: <span class="kbd">←</span> prev <span class="kbd">→</span> next <span class="kbd">Space</span> play/pause</div>
+  </section>
+
+  <!-- 步骤舞台 -->
+  <section class="card hidden" id="stage-card">
+    <h2><span class="no">2</span><span data-i18n="stageTitle">Computation walkthrough</span> <span class="hint" id="stage-phase-tag"></span></h2>
+    <div id="stage"></div>
+  </section>
+
+  <!-- 结果区 -->
+  <section class="card hidden" id="result-card">
+    <h2><span class="no">3</span><span data-i18n="resultTitle">Final SHA-256 digest (256 bits / 64 hex characters)</span></h2>
+    <div class="hash-out" id="hash-out"></div>
+    <div class="row mt">
+      <button id="btn-copy" data-i18n="copy">📋 Copy digest</button>
+      <span class="hint" id="result-meta"></span>
+    </div>
+    <div id="verify-line"></div>
+    <table class="h-table" id="h-table"></table>
+  </section>
+
+  <!-- 算法说明 -->
+  <section class="card">
+    <details class="algo">
+      <summary data-i18n="algoSummary">📖 SHA-256 at a glance (formulas &amp; constant origins)</summary>
+      <div class="formula" style="margin-top:12px" id="algo-formula"></div>
+      <p class="note" data-i18n-html="algoNote"></p>
+    </details>
+  </section>
+
+  <footer data-i18n-html="footer"></footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="sha256.js"></script>
+<script>
+(function () {
+  'use strict';
+  var V = window.SHA256Viz;
+  var $ = function (id) { return document.getElementById(id); };
+  var enc = new TextEncoder();
+
+  // ---------- 国际化 ----------
+  var LANG_KEY = 'sha256viz-lang';
+  var lang = 'en';
+  try { var saved = localStorage.getItem(LANG_KEY); if (saved === 'zh' || saved === 'en') lang = saved; } catch (e) {}
+
+  var I18N = {
+    en: {
+      docTitle: 'SHA-256 Step-by-Step Visualizer',
+      title: 'SHA-256 Step-by-Step Visualizer',
+      subtitle: 'Enter any text and watch every step of SHA-256: UTF-8 encoding → padding → 512-bit blocks → message schedule (W₀…W₆₃) → 64 compression rounds → chaining-value update → final digest. Supports <strong>step-by-step</strong> viewing and <strong>autoplay</strong>; every intermediate value is genuinely computed.',
+      langBtn: '🌐 中文',
+      inputTitle: 'Enter the message to hash',
+      placeholder: 'Type any text here, e.g. abc',
+      build: '⚙ Build the computation',
+      examples: 'Examples:',
+      sampleEmpty: 'empty string', sampleChinese: 'Chinese', sampleFox: 'classic pangram', sampleLong: 'multi-block long text',
+      prev: '◀ Prev', next: 'Next ▶', play: '▶ Play', pause: '⏸ Pause',
+      tipFirst: 'Back to start', tipPrev: 'Previous step (←)', tipPlay: 'Autoplay (Space)', tipNext: 'Next step (→)', tipLast: 'Jump to result',
+      speed: 'Speed', skipRounds: 'Skip repetitive rounds when playing',
+      shortcuts: 'Shortcuts: <span class="kbd">←</span> prev <span class="kbd">→</span> next <span class="kbd">Space</span> play/pause',
+      stageTitle: 'Computation walkthrough',
+      resultTitle: 'Final SHA-256 digest (256 bits / 64 hex characters)',
+      copy: '📋 Copy digest', copied: 'Digest copied to clipboard',
+      truncated: 'Demo supports up to 4096 bytes; input truncated',
+      algoSummary: '📖 SHA-256 at a glance (formulas & constant origins)',
+      algoNote: 'The initial hash values H⁽⁰⁾ are the first 32 bits of the fractional parts of the square roots of the first 8 primes (2,3,5,7,11,13,17,19); the 64 round constants K come from the cube roots of the first 64 primes. All additions are modulo 2³². Padding: append one <code>0x80</code> byte, then enough <code>0x00</code> bytes so the length ≡ 56 (mod 64), and finally write the original <strong>bit length</strong> as a 64-bit big-endian integer in the last 8 bytes.',
+      footer: 'Pure front-end implementation — no network requests; your input never leaves the browser. The engine passes the FIPS 180-4 standard test vectors and randomized cross-checks against WebCrypto / Node crypto. Reference: FIPS PUB 180-4, <em>Secure Hash Standard</em>.',
+      algoFormula:
+'<span class="op">// Logical functions (⊕ XOR, ∧ AND, ¬ NOT, ROTRⁿ rotate right by n, SHRⁿ shift right by n)</span>\n' +
+'Ch(e,f,g)  = (e ∧ f) ⊕ (¬e ∧ g)\n' +
+'Maj(a,b,c) = (a ∧ b) ⊕ (a ∧ c) ⊕ (b ∧ c)\n' +
+'Σ₀(a) = ROTR²(a) ⊕ ROTR¹³(a) ⊕ ROTR²²(a)\n' +
+'Σ₁(e) = ROTR⁶(e) ⊕ ROTR¹¹(e) ⊕ ROTR²⁵(e)\n' +
+'σ₀(x) = ROTR⁷(x) ⊕ ROTR¹⁸(x) ⊕ SHR³(x)\n' +
+'σ₁(x) = ROTR¹⁷(x) ⊕ ROTR¹⁹(x) ⊕ SHR¹⁰(x)\n\n' +
+'<span class="op">// Message schedule: t = 16…63</span>\n' +
+'W[t] = σ₁(W[t−2]) + W[t−7] + σ₀(W[t−15]) + W[t−16]   <span class="op">(mod 2³²)</span>\n\n' +
+'<span class="op">// Compression round: t = 0…63</span>\n' +
+'T₁ = h + Σ₁(e) + Ch(e,f,g) + K[t] + W[t]\n' +
+'T₂ = Σ₀(a) + Maj(a,b,c)\n' +
+'h←g  g←f  f←e  e←d+T₁  d←c  c←b  b←a  a←T₁+T₂\n\n' +
+'<span class="op">// After each block, update the chaining values</span>\n' +
+'H₀…H₇ ← H₀+a, H₁+b, … H₇+h   <span class="op">(mod 2³²)</span>',
+      // 统计
+      statOriginal: 'Input', statBytes: 'bytes', statBits: 'bits', statPadded: 'Padded', statBlocks: 'Blocks', statRounds: 'Total rounds', statSteps: 'Demo steps',
+      // 阶段名
+      phInput: 'Encoding', phPad: 'Padding', phBlock: function (i) { return 'Block ' + i; }, phFinal: 'Result',
+      blockTag: function (i, n) { return 'Block ' + i + '/' + n + ' · '; },
+      // 步骤标题
+      stEncode: 'Step 1 · Encode the input text as UTF-8 bytes',
+      stMarker: 'Step 2 · Append the end marker 0x80 (binary 10000000)',
+      stZeros: 'Step 3 · Pad with 0x00 until length ≡ 56 (mod 64)',
+      stLength: 'Step 4 · Append the 64-bit big-endian bit length — padding complete',
+      stInit: 'Initialize: a…h ← current chaining values H₀…H₇',
+      stWDirect: 'Message schedule ①: map the first 64 bytes directly to W₀…W₁₅',
+      stWCalc: function (t) { return 'Message schedule ②: compute W' + t + ' = σ₁(W' + (t-2) + ') + W' + (t-7) + ' + σ₀(W' + (t-15) + ') + W' + (t-16); },
+      stRound: function (r) { return 'Compression round ' + r + '/63: T₁ = h + Σ₁(e) + Ch + K' + r + ' + W' + r + ', T₂ = Σ₀(a) + Maj'; },
+      stFeed: 'Block done: new chaining values Hᵢ ← Hᵢ + register (mod 2³²)',
+      stFinal: 'Output: concatenate H₀…H₇ into the 256-bit digest',
+      // 步骤正文
+      noteEncode: function (shown, nBytes, nBits) { return 'The input text (<code>' + shown + '</code>) is <b>' + nBytes + '</b> bytes / <b>' + nBits + '</b> bits. ASCII characters take 1 byte; common CJK characters take 3 bytes. Each cell below is one byte (hex, with the character underneath):'; },
+      emptyString: '(empty string)',
+      noteEmpty: '(Empty input: there are no message bytes, but one full 512-bit block must still be padded.)',
+      noteMarker: 'SHA-256 requires the message length (in bits) ≡ 448 (mod 512), i.e. bytes ≡ 56 (mod 64). First append one <code>0x80</code> byte (a <code>1</code> bit followed by seven <code>0</code>s) as the end-of-message marker:',
+      curLen: function (n) { return 'Current length: ' + n + ' bytes.'; },
+      noteZeros: function (z, total) { return 'Append <code>' + z + '</code> more <code>0x00</code> bytes so the total reaches ' + total + ' bytes (≡ 56 mod 64), leaving 8 bytes for the length field:'; },
+      noteLength: function (bits, hex, total, blocks) { return 'The original message is <b>' + bits + '</b> bits long = <code>0x' + hex + '</code>, written big-endian into the last 8 bytes. After padding there are <b>' + total + '</b> bytes, split into exactly <b>' + blocks + '</b> 512-bit (64-byte) block(s):'; },
+      legendOrig: 'original message bytes', legendMarker: '0x80 end marker', legendZero: 'zero padding 0x00', legendLen: '64-bit bit length (big-endian)',
+      blockFrameTitle: function (i, from, to) { return 'Block M⁽' + i + '⁾ (bytes ' + from + ' – ' + to + ')'; },
+      noteInitFirst: 'The first block uses the standard initial hash values H⁽⁰⁾ (first 32 bits of the fractional parts of the square roots of the first 8 primes). Load them into the 8 working registers a…h:',
+      noteInitNext: function (i) { return 'This block starts from the chaining values H⁽' + i + '⁾ produced by the previous block:'; },
+      copyToRegs: '↓ copied into the working registers',
+      noteWDirect: 'Split the 512-bit block into 4-byte (32-bit, big-endian) words to obtain the first 16 words W₀…W₁₅:',
+      example: 'e.g.',
+      noteRoundIn: 'Round input registers (blue tags show where each value flows this round):',
+      t1Path: 'T₁ path (right-side registers e,f,g,h)',
+      t2Path: 'T₂ path (left-side registers a,b,c)',
+      roundConst: ' (round constant)', msgWord: ' (message word)',
+      t1Sum: 'T₁ = sum of the five terms mod 2³²',
+      t2Sum: 'T₂ = Σ₀(a) + Maj mod 2³²',
+      expandBits: '▸ Show bit-level details', collapseBits: '▾ Hide bit-level details',
+      noteRegUpdate: 'Register update: <code>h←g, g←f, f←e, e←d+T₁, d←c, c←b, b←a, a←T₁+T₂</code> (green = new values this round):',
+      oldReg: function (x) { return 'old ' + x; },
+      noteFeedNext: 'After the 64 rounds, add the working registers back into the chaining values this block started with. The result becomes the initial state of the next block:',
+      noteFeedLast: 'After the 64 rounds, add the working registers back into the chaining values this block started with. This is the final hash state:',
+      thIdx: 'i', thStartH: 'Hᵢ at block start', thReg: '+ register (after 64 rounds)', thNewH: '= new Hᵢ',
+      noteFinal: 'Convert the final eight 32-bit words to hexadecimal in order and concatenate them — the 64-hex-character SHA-256 digest:',
+      noteFinalSee: 'The full result is in the “Final SHA-256 digest” card below. Flipping any single input bit flips about half of the output bits (avalanche effect).',
+      resultMeta: function (b, blocks, rounds) { return 'Input ' + b + ' bytes · ' + blocks + ' block(s) · ' + rounds + ' compression rounds'; },
+      thWord: 'Word', thHex: 'Hex',
+      verifying: 'Cross-checking with the browser\u2019s WebCrypto…',
+      verifyOk: '✔ Cross-checked against native WebCrypto SHA-256 — identical result',
+      verifyBad: function (mine, ref) { return '✘ Mismatch with WebCrypto! This page: ' + mine + ' / native: ' + ref; },
+      verifyNA: '(WebCrypto verification unavailable in this environment)',
+      byteTip: function (i, hex, dec) { return 'Byte #' + i + ' = 0x' + hex + ' (' + dec + ')'; },
+      longSample: 'SHA-256 splits the message into 512-bit blocks and compresses them one by one. This paragraph is longer than 55 bytes, so after padding it spans multiple blocks — watch how the chaining values are passed from one block to the next.'
+    },
+    zh: {
+      docTitle: 'SHA-256 计算过程可视化 · 逐步演示',
+      title: 'SHA-256 计算过程可视化',
+      subtitle: '输入任意文本,页面将完整展示 SHA-256 的每一步:UTF-8 编码 → 消息填充 → 512 位分组 → 消息扩展(W₀…W₆₃)→ 64 轮压缩 → 链接值更新 → 最终摘要。支持<strong>单步查看</strong>与<strong>自动播放</strong>,所有中间值均为真实计算结果。',
+      langBtn: '🌐 English',
+      inputTitle: '输入要计算的内容',
+      placeholder: '在此输入任意文本,例如:abc',
+      build: '⚙ 生成计算过程',
+      examples: '示例:',
+      sampleEmpty: '空字符串', sampleChinese: '中文', sampleFox: '经典英文句', sampleLong: '跨分组长文本(多块)',
+      prev: '◀ 上一步', next: '下一步 ▶', play: '▶ 播放', pause: '⏸ 暂停',
+      tipFirst: '回到开头', tipPrev: '上一步 (←)', tipPlay: '自动播放 (空格)', tipNext: '下一步 (→)', tipLast: '跳到结果',
+      speed: '速度', skipRounds: '快进跳过重复轮',
+      shortcuts: '快捷键:<span class="kbd">←</span> 上一步 <span class="kbd">→</span> 下一步 <span class="kbd">空格</span> 播放/暂停',
+      stageTitle: '计算过程',
+      resultTitle: '最终 SHA-256 摘要(256 位 / 64 个十六进制字符)',
+      copy: '📋 复制摘要', copied: '摘要已复制到剪贴板',
+      truncated: '演示版最多支持 4096 字节输入,已截断',
+      algoSummary: '📖 SHA-256 算法速览(公式与常量来源)',
+      algoNote: '初始哈希值 H⁽⁰⁾ 取自前 8 个素数(2,3,5,7,11,13,17,19)平方根小数部分的前 32 位;64 个轮常量 K 取自前 64 个素数立方根小数部分的前 32 位。所有加法均为模 2³² 加法。填充规则:在消息后附加一个 <code>0x80</code>,再补若干 <code>0x00</code> 使长度 ≡ 56 (mod 64),最后 8 字节写入原始消息的<strong>比特长度</strong>(大端 64 位)。',
+      footer: '纯前端实现,无网络请求,输入内容不会离开浏览器。引擎已通过 FIPS 180-4 标准测试向量及与 WebCrypto/Node crypto 的随机交叉验证。参考:FIPS PUB 180-4《Secure Hash Standard》。',
+      algoFormula:
+'<span class="op">// 逻辑函数(⊕ 异或,∧ 与,¬ 非,ROTRⁿ 循环右移 n 位,SHRⁿ 右移 n 位)</span>\n' +
+'Ch(e,f,g)  = (e ∧ f) ⊕ (¬e ∧ g)\n' +
+'Maj(a,b,c) = (a ∧ b) ⊕ (a ∧ c) ⊕ (b ∧ c)\n' +
+'Σ₀(a) = ROTR²(a) ⊕ ROTR¹³(a) ⊕ ROTR²²(a)\n' +
+'Σ₁(e) = ROTR⁶(e) ⊕ ROTR¹¹(e) ⊕ ROTR²⁵(e)\n' +
+'σ₀(x) = ROTR⁷(x) ⊕ ROTR¹⁸(x) ⊕ SHR³(x)\n' +
+'σ₁(x) = ROTR¹⁷(x) ⊕ ROTR¹⁹(x) ⊕ SHR¹⁰(x)\n\n' +
+'<span class="op">// 消息扩展:t = 16…63</span>\n' +
+'W[t] = σ₁(W[t−2]) + W[t−7] + σ₀(W[t−15]) + W[t−16]   <span class="op">(mod 2³²)</span>\n\n' +
+'<span class="op">// 每轮压缩:t = 0…63</span>\n' +
+'T₁ = h + Σ₁(e) + Ch(e,f,g) + K[t] + W[t]\n' +
+'T₂ = Σ₀(a) + Maj(a,b,c)\n' +
+'h←g  g←f  f←e  e←d+T₁  d←c  c←b  b←a  a←T₁+T₂\n\n' +
+'<span class="op">// 分组结束后更新链接值(i 为分组序号)</span>\n' +
+'H₀…H₇ ← H₀+a, H₁+b, … H₇+h   <span class="op">(mod 2³²)</span>',
+      statOriginal: '原文', statBytes: '字节', statBits: '位', statPadded: '填充后', statBlocks: '分组数', statRounds: '压缩轮总数', statSteps: '演示步骤',
+      phInput: '输入编码', phPad: '消息填充', phBlock: function (i) { return '分组 ' + i; }, phFinal: '最终结果',
+      blockTag: function (i, n) { return '分组 ' + i + '/' + n + ' · '; },
+      stEncode: '第 1 步 · 将输入文本按 UTF-8 编码为字节序列',
+      stMarker: '第 2 步 · 附加结束标记 0x80(二进制 10000000)',
+      stZeros: '第 3 步 · 补 0x00 至长度 ≡ 56 (mod 64)',
+      stLength: '第 4 步 · 末尾写入 64 位大端比特长度,完成填充',
+      stInit: '初始化:a…h ← 当前链接值 H₀…H₇',
+      stWDirect: '消息扩展 ①:分组前 64 字节直接映射为 W₀…W₁₅',
+      stWCalc: function (t) { return '消息扩展 ②:计算 W' + t + ' = σ₁(W' + (t-2) + ') + W' + (t-7) + ' + σ₀(W' + (t-15) + ') + W' + (t-16); },
+      stRound: function (r) { return '压缩轮 ' + r + '/63:T₁ = h + Σ₁(e) + Ch + K' + r + ' + W' + r + ',T₂ = Σ₀(a) + Maj'; },
+      stFeed: '分组完成:新链接值 Hᵢ ← Hᵢ + 对应寄存器 (mod 2³²)',
+      stFinal: '输出:将 H₀…H₇ 依次拼接为 256 位摘要',
+      noteEncode: function (shown, nBytes, nBits) { return '输入文本(<code>' + shown + '</code>)共 <b>' + nBytes + '</b> 字节 / <b>' + nBits + '</b> 位。ASCII 字符占 1 字节,常见汉字占 3 字节。下方每格为一个字节(十六进制,小字为对应字符):'; },
+      emptyString: '(空字符串)',
+      noteEmpty: '(空输入:没有任何消息字节,但仍需填充出一个完整的 512 位分组)',
+      noteMarker: 'SHA-256 要求消息长度(位)≡ 448 (mod 512),即字节数 ≡ 56 (mod 64)。首先在消息末尾附加一个 <code>0x80</code> 字节(比特串 <code>1</code> 后跟 7 个 <code>0</code>),作为消息结束标记:',
+      curLen: function (n) { return '当前长度:' + n + ' 字节。'; },
+      noteZeros: function (z, total) { return '继续附加 <code>' + z + '</code> 个 <code>0x00</code> 字节,使总长度达到 ' + total + ' 字节(≡ 56 mod 64),为最后的长度字段留出 8 字节:'; },
+      noteLength: function (bits, hex, total, blocks) { return '原始消息长度为 <b>' + bits + '</b> 位 = <code>0x' + hex + '</code>,按大端序写入最后 8 字节。填充后共 <b>' + total + '</b> 字节,恰好划分为 <b>' + blocks + '</b> 个 512 位(64 字节)分组:'; },
+      legendOrig: '原始消息字节', legendMarker: '0x80 结束标记', legendZero: '补零 0x00', legendLen: '64 位比特长度(大端)',
+      blockFrameTitle: function (i, from, to) { return '分组 M⁽' + i + '⁾(字节 ' + from + ' – ' + to + ')'; },
+      noteInitFirst: '第一个分组使用标准初始哈希值 H⁽⁰⁾(前 8 个素数平方根小数部分的前 32 位)。把它们装入 8 个工作寄存器 a…h:',
+      noteInitNext: function (i) { return '本分组使用上一分组输出的链接值 H⁽' + i + '⁾ 作为初始状态:'; },
+      copyToRegs: '↓ 复制到工作寄存器',
+      noteWDirect: '把 512 位分组按每 4 字节(32 位、大端)切分,得到前 16 个字 W₀…W₁₅:',
+      example: '例:',
+      noteRoundIn: '轮输入寄存器(蓝色标签表示该值在本轮的流向):',
+      t1Path: 'T₁ 路径(右侧寄存器 e,f,g,h)',
+      t2Path: 'T₂ 路径(左侧寄存器 a,b,c)',
+      roundConst: '(轮常量)', msgWord: '(消息字)',
+      t1Sum: 'T₁ = 以上五项之和 mod 2³²',
+      t2Sum: 'T₂ = Σ₀(a) + Maj mod 2³²',
+      expandBits: '▸ 展开位运算细节', collapseBits: '▾ 收起位运算细节',
+      noteRegUpdate: '寄存器更新:<code>h←g, g←f, f←e, e←d+T₁, d←c, c←b, b←a, a←T₁+T₂</code>(绿色为本轮新值):',
+      oldReg: function (x) { return '旧' + x; },
+      noteFeedNext: '64 轮结束后,把工作寄存器加回本分组开始时的链接值,得到新的链接值,作为下一分组的初始状态:',
+      noteFeedLast: '64 轮结束后,把工作寄存器加回本分组开始时的链接值,得到新的链接值,这就是最终哈希状态:',
+      thIdx: 'i', thStartH: '分组开始时 Hᵢ', thReg: '+ 寄存器(64 轮后)', thNewH: '= 新 Hᵢ',
+      noteFinal: '把最终 8 个 32 位字按顺序转为十六进制并拼接,得到 64 个十六进制字符的 SHA-256 摘要:',
+      noteFinalSee: '完整结果见下方「最终 SHA-256 摘要」卡片。改动输入的任何一个比特,都会因雪崩效应导致约一半输出比特翻转。',
+      resultMeta: function (b, blocks, rounds) { return '输入 ' + b + ' 字节 · ' + blocks + ' 个分组 · ' + rounds + ' 轮压缩'; },
+      thWord: '字', thHex: '十六进制',
+      verifying: '正在用浏览器 WebCrypto 交叉验证…',
+      verifyOk: '✔ 已与浏览器原生 WebCrypto SHA-256 交叉验证,结果一致',
+      verifyBad: function (mine, ref) { return '✘ 与 WebCrypto 结果不一致!本页 ' + mine + ' / 原生 ' + ref; },
+      verifyNA: '(当前环境不支持 WebCrypto 验证)',
+      byteTip: function (i, hex, dec) { return '字节 #' + i + ' = 0x' + hex + ' (' + dec + ')'; },
+      longSample: 'SHA-256 会把消息切成 512 位的分组逐块压缩。这段文本超过 55 字节,填充后将产生多个分组,可以观察链接值如何在分组之间传递。这是一段用于演示跨分组计算的较长中文文本。'
+    }
+  };
+  function T(key) { return I18N[lang][key]; }
+
+  // ---------- 状态 ----------
+  var trace = null;        // 引擎轨迹
+  var steps = [];          // 步骤描述数组
+  var cur = -1;            // 当前步骤下标
+  var playing = false;
+  var timer = null;
+  var inputText = '';
+
+  // ---------- 工具 ----------
+  function el(tag, cls, html) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (html !== undefined) e.innerHTML = html;
+    return e;
+  }
+  function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function h32(x) { return V.hex32(x); }
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._tm); t._tm = setTimeout(function(){ t.classList.remove('show'); }, 1600);
+  }
+  function byteChar(b) {
+    if (b >= 32 && b <= 126) return String.fromCharCode(b);
+    if (b === 32) return '␣';
+    return '·';
+  }
+  function regsRow(values, names, changedIdx, srcTags) {
+    var box = el('div', 'regs');
+    for (var i = 0; i < values.length; i++) {
+      var r = el('div', 'reg' + (changedIdx && changedIdx.indexOf(i) >= 0 ? ' changed' : ''));
+      r.appendChild(el('div', 'name', names[i]));
+      r.appendChild(el('div', 'val mono', h32(values[i])));
+      var tag = el('small', 'src-tag', srcTags && srcTags[i] ? srcTags[i] : '');
+      r.appendChild(tag);
+      box.appendChild(r);
+    }
+    return box;
+  }
+  var HNAMES = ['H₀','H₁','H₂','H₃','H₄','H₅','H₆','H₇'];
+  var RNAMES = ['a','b','c','d','e','f','g','h'];
+
+  function bytesGrid(bytes, classify, showChars) {
+    var g = el('div', 'bytes-grid');
+    for (var i = 0; i < bytes.length; i++) {
+      var kind = classify ? classify(i) : 'orig';
+      var c = el('div', 'byte-cell ' + kind, V.hex8(bytes[i]));
+      if (showChars) c.appendChild(el('span', 'ch', esc(byteChar(bytes[i]))));
+      c.title = T('byteTip')(i, V.hex8(bytes[i]), bytes[i]);
+      g.appendChild(c);
+    }
+    return g;
+  }
+
+  function paddedLegend() {
+    var lg = el('div', 'legend');
+    lg.innerHTML =
+      '<span><i style="background:rgba(79,140,255,.5)"></i>' + T('legendOrig') + '</span>' +
+      '<span><i style="background:var(--amber)"></i>' + T('legendMarker') + '</span>' +
+      '<span><i style="background:#39466b"></i>' + T('legendZero') + '</span>' +
+      '<span><i style="background:var(--pink)"></i>' + T('legendLen') + '</span>';
+    return lg;
+  }
+  function padClassify(info) {
+    return function (i) {
+      if (i < info.originalByteLen) return 'orig';
+      if (i === info.originalByteLen) return 'marker';
+      if (i >= info.totalBytes - 8) return 'len';
+      return 'zero';
+    };
+  }
+  function blockFrame(title, right, content) {
+    var f = el('div', 'block-frame');
+    var t = el('div', 'bf-title');
+    t.appendChild(el('span', '', title));
+    if (right) t.appendChild(el('span', 'mono', right));
+    f.appendChild(t);
+    f.appendChild(content);
+    return f;
+  }
+
+  // W 网格:显示到 upto(含),current 高亮
+  function wGrid(block, upto, current) {
+    var g = el('div', 'w-grid');
+    for (var t = 0; t < 64; t++) {
+      var s = block.schedule[t];
+      var cls = 'w-cell ' + s.kind;
+      if (t > upto) cls += ' future';
+      if (t === current) cls += ' current';
+      var c = el('div', cls);
+      c.appendChild(el('span', 'idx', 'W' + t));
+      c.appendChild(el('span', 'v', t <= upto ? h32(s.value) : '········'));
+      g.appendChild(c);
+    }
+    return g;
+  }
+
+  function kv(k, v, cls) {
+    var d = el('div', 'kv' + (cls ? ' ' + cls : ''));
+    d.appendChild(el('span', 'k', k));
+    d.appendChild(el('span', 'v', v));
+    return d;
+  }
+
+  // ---------- 步骤构建 ----------
+  // step: { phaseKey, phase, title, render(stageEl) }  phase/title/render 均随当前语言生成
+  function buildSteps() {
+    steps = [];
+    var info = trace.padInfo;
+
+    // == 阶段 0:输入编码 ==
+    steps.push({
+      phaseKey: 'input', phase: T('phInput'), title: T('stEncode'),
+      render: function (s) {
+        var shown = esc(inputText.length > 60 ? inputText.slice(0, 60) + '…' : inputText || T('emptyString'));
+        s.appendChild(el('p', 'note', T('noteEncode')(shown, info.originalByteLen, info.bitLength)));
+        if (trace.inputBytes.length === 0) {
+          s.appendChild(el('p', 'note', T('noteEmpty')));
+        } else {
+          s.appendChild(bytesGrid(trace.inputBytes, null, true));
+        }
+      }
+    });
+
+    // == 阶段 1:填充 ==
+    steps.push({
+      phaseKey: 'pad', phase: T('phPad'), title: T('stMarker'),
+      render: function (s) {
+        s.appendChild(el('p', 'note', T('noteMarker')));
+        var upto = info.originalByteLen + 1;
+        s.appendChild(bytesGrid(trace.paddedBytes.slice(0, upto), padClassify(info), false));
+        s.appendChild(el('p', 'note', T('curLen')(upto)));
+      }
+    });
+    steps.push({
+      phaseKey: 'pad', phase: T('phPad'), title: T('stZeros'),
+      render: function (s) {
+        s.appendChild(el('p', 'note', T('noteZeros')(info.zeroPadCount, info.totalBytes - 8)));
+        var upto = info.totalBytes - 8;
+        s.appendChild(bytesGrid(trace.paddedBytes.slice(0, upto), padClassify(info), false));
+        s.appendChild(paddedLegend());
+      }
+    });
+    steps.push({
+      phaseKey: 'pad', phase: T('phPad'), title: T('stLength'),
+      render: function (s) {
+        var hexLen = info.bitLengthHi.toString(16).padStart(8,'0') + info.bitLengthLo.toString(16).padStart(8,'0');
+        s.appendChild(el('p', 'note', T('noteLength')(info.bitLength, hexLen, info.totalBytes, info.blockCount)));
+        s.appendChild(paddedLegend());
+        for (var b = 0; b < info.blockCount; b++) {
+          var slice = trace.paddedBytes.slice(b * 64, (b + 1) * 64);
+          (function (b, slice) {
+            var cls = function (i) { return padClassify(info)(b * 64 + i); };
+            s.appendChild(blockFrame(T('blockFrameTitle')(b + 1, b*64, b*64+63), '64 bytes = 512 bits', bytesGrid(slice, cls, false)));
+          })(b, slice);
+        }
+      }
+    });
+
+    // == 每个分组 ==
+    for (var bi = 0; bi < trace.blocks.length; bi++) {
+      (function (bi) {
+        var blk = trace.blocks[bi];
+        var tag = trace.blocks.length > 1 ? T('blockTag')(bi + 1, trace.blocks.length) : '';
+        var ph = T('phBlock')(bi + 1);
+        var phKey = 'block-' + bi;
+
+        // 初始化工作变量
+        steps.push({
+          phaseKey: phKey, phase: ph, title: tag + T('stInit'),
+          render: function (s) {
+            s.appendChild(el('p', 'note', bi === 0 ? T('noteInitFirst') : T('noteInitNext')(bi)));
+            s.appendChild(regsRow(blk.startH, HNAMES));
+            s.appendChild(el('p', 'note', T('copyToRegs')));
+            s.appendChild(regsRow(blk.startH, RNAMES));
+          }
+        });
+
+        // W0..W15
+        steps.push({
+          phaseKey: phKey, phase: ph, title: tag + T('stWDirect'),
+          render: function (s) {
+            s.appendChild(el('p', 'note', T('noteWDirect')));
+            s.appendChild(wGrid(blk, 15, -1));
+            var f = el('div', 'formula');
+            f.innerHTML = '<span class="op">' + T('example') + '</span> W₀ = <span class="hl">' +
+              blk.bytes.slice(0,4).map(V.hex8).join(' ') + '</span><sub>(16)</sub> <span class="op">→</span> <span class="res">0x' + h32(blk.words[0]) + '</span>';
+            s.appendChild(f);
+          }
+        });
+
+        // W16..W63 每步一个
+        for (var t = 16; t < 64; t++) {
+          (function (t) {
+            var sc = blk.schedule[t], p = sc.parts;
+            steps.push({
+              phaseKey: phKey, phase: ph, title: tag + T('stWCalc')(t), wCalc: true,
+              render: function (s) {
+                var f = el('div', 'formula');
+                f.innerHTML =
+                  'W<sub>' + t + '</sub> <span class="op">=</span> σ₁(<span class="w">W' + (t-2) + '</span>) <span class="op">+</span> <span class="w">W' + (t-7) + '</span> <span class="op">+</span> σ₀(<span class="w">W' + (t-15) + '</span>) <span class="op">+</span> <span class="w">W' + (t-16) + '</span> <span class="op">(mod 2³²)</span><br>' +
+                  '<span class="op">=</span> <span class="hl">' + h32(p.s1) + '</span> <span class="op">+</span> <span class="hl">' + h32(p.w7) + '</span> <span class="op">+</span> <span class="hl">' + h32(p.s0) + '</span> <span class="op">+</span> <span class="hl">' + h32(p.w16) + '</span> <span class="op">=</span> <span class="res">' + h32(sc.value) + '</span>';
+                s.appendChild(f);
+                var det = el('div', 'bit-detail');
+                det.appendChild(kv('σ₀(W' + (t-15) + ') = ROTR⁷ ⊕ ROTR¹⁸ ⊕ SHR³', h32(p.s0Rot7) + ' ⊕ ' + h32(p.s0Rot18) + ' ⊕ ' + h32(p.s0Shr3) + ' = ' + h32(p.s0)));
+                det.appendChild(kv('σ₁(W' + (t-2) + ') = ROTR¹⁷ ⊕ ROTR¹⁹ ⊕ SHR¹⁰', h32(p.s1Rot17) + ' ⊕ ' + h32(p.s1Rot19) + ' ⊕ ' + h32(p.s1Shr10) + ' = ' + h32(p.s1)));
+                s.appendChild(det);
+                s.appendChild(wGrid(blk, t, t));
+              }
+            });
+          })(t);
+        }
+
+        // 64 轮
+        for (var r = 0; r < 64; r++) {
+          (function (r) {
+            var rd = blk.rounds[r];
+            steps.push({
+              phaseKey: phKey, phase: ph, title: tag + T('stRound')(r),
+              roundIndex: r,
+              render: function (s) {
+                s.appendChild(el('p', 'note', T('noteRoundIn')));
+                var srcTags = ['→b, Σ₀/Maj','→c, Maj','→d, Maj','→e','→f, Σ₁/Ch','→g, Ch','→h, Ch','→T₁'];
+                s.appendChild(regsRow(rd.before, RNAMES, null, srcTags));
+
+                var flow = el('div', 'flow');
+                var b1 = el('div', 'box');
+                b1.appendChild(el('h3', '', T('t1Path')));
+                b1.appendChild(kv('Σ₁(e) = ROTR⁶⊕ROTR¹¹⊕ROTR²⁵', h32(rd.S1)));
+                b1.appendChild(kv('Ch(e,f,g) = (e∧f) ⊕ (¬e∧g)', h32(rd.ch)));
+                b1.appendChild(kv('K' + r + T('roundConst'), h32(rd.K), 'hl'));
+                b1.appendChild(kv('W' + r + T('msgWord'), h32(rd.W), 'hl'));
+                b1.appendChild(kv('h', h32(rd.before[7])));
+                b1.appendChild(kv(T('t1Sum'), h32(rd.temp1), 'sum'));
+                var ex1 = el('button', 'expand-btn', T('expandBits'));
+                var d1 = el('div', 'bit-detail hidden');
+                d1.appendChild(kv('ROTR⁶(e)', h32(rd.detail.S1Rot6)));
+                d1.appendChild(kv('ROTR¹¹(e)', h32(rd.detail.S1Rot11)));
+                d1.appendChild(kv('ROTR²⁵(e)', h32(rd.detail.S1Rot25)));
+                d1.appendChild(kv('e ∧ f', h32(rd.detail.eAndF)));
+                d1.appendChild(kv('¬e ∧ g', h32(rd.detail.notEAndG)));
+                ex1.onclick = function () { d1.classList.toggle('hidden'); ex1.textContent = d1.classList.contains('hidden') ? T('expandBits') : T('collapseBits'); };
+                b1.appendChild(ex1); b1.appendChild(d1);
+
+                var b2 = el('div', 'box t2');
+                b2.appendChild(el('h3', '', T('t2Path')));
+                b2.appendChild(kv('Σ₀(a) = ROTR²⊕ROTR¹³⊕ROTR²²', h32(rd.S0)));
+                b2.appendChild(kv('Maj(a,b,c) = (a∧b)⊕(a∧c)⊕(b∧c)', h32(rd.maj)));
+                b2.appendChild(kv(T('t2Sum'), h32(rd.temp2), 'sum'));
+                var ex2 = el('button', 'expand-btn', T('expandBits'));
+                var d2 = el('div', 'bit-detail hidden');
+                d2.appendChild(kv('ROTR²(a)', h32(rd.detail.S0Rot2)));
+                d2.appendChild(kv('ROTR¹³(a)', h32(rd.detail.S0Rot13)));
+                d2.appendChild(kv('ROTR²²(a)', h32(rd.detail.S0Rot22)));
+                d2.appendChild(kv('a ∧ b', h32(rd.detail.aAndB)));
+                d2.appendChild(kv('a ∧ c', h32(rd.detail.aAndC)));
+                d2.appendChild(kv('b ∧ c', h32(rd.detail.bAndC)));
+                ex2.onclick = function () { d2.classList.toggle('hidden'); ex2.textContent = d2.classList.contains('hidden') ? T('expandBits') : T('collapseBits'); };
+                b2.appendChild(ex2); b2.appendChild(d2);
+                flow.appendChild(b1); flow.appendChild(b2);
+                s.appendChild(flow);
+
+                s.appendChild(el('p', 'note', T('noteRegUpdate')));
+                var tags = ['T₁+T₂', T('oldReg')('a'), T('oldReg')('b'), T('oldReg')('c'), 'd+T₁', T('oldReg')('e'), T('oldReg')('f'), T('oldReg')('g')];
+                s.appendChild(regsRow(rd.after, RNAMES, [0, 4], tags));
+              }
+            });
+          })(r);
+        }
+
+        // 链接值更新
+        steps.push({
+          phaseKey: phKey, phase: ph, title: tag + T('stFeed'),
+          render: function (s) {
+            s.appendChild(el('p', 'note', bi < trace.blocks.length - 1 ? T('noteFeedNext') : T('noteFeedLast')));
+            var tbl = el('table', 'h-table');
+            var head = '<tr><th>' + T('thIdx') + '</th><th>' + T('thStartH') + '</th><th>' + T('thReg') + '</th><th>' + T('thNewH') + '</th></tr>';
+            var rows = '';
+            for (var i = 0; i < 8; i++) {
+              rows += '<tr><td>' + HNAMES[i] + '</td><td>' + h32(blk.startH[i]) + '</td><td>' + RNAMES[i] + ' = ' + h32(blk.workingEnd[i]) + '</td><td style="color:var(--green);font-weight:700">' + h32(blk.endH[i]) + '</td></tr>';
+            }
+            tbl.innerHTML = head + rows;
+            s.appendChild(tbl);
+            s.appendChild(regsRow(blk.endH, HNAMES, [0,1,2,3,4,5,6,7]));
+          }
+        });
+      })(bi);
+    }
+
+    // == 最终结果 ==
+    steps.push({
+      phaseKey: 'final', phase: T('phFinal'), title: T('stFinal'),
+      isFinal: true,
+      render: function (s) {
+        s.appendChild(el('p', 'note', T('noteFinal')));
+        var out = el('div', 'hash-out');
+        out.innerHTML = trace.finalH.map(function (x) { return '<span class="hgroup">' + h32(x) + '</span>'; }).join('');
+        s.appendChild(out);
+        s.appendChild(el('p', 'note', T('noteFinalSee')));
+      }
+    });
+
+    return steps;
+  }
+
+  // ---------- 渲染与导航 ----------
+  function phaseList() {
+    var seen = [], map = {};
+    steps.forEach(function (st, i) {
+      if (!(st.phaseKey in map)) { map[st.phaseKey] = { first: i, name: st.phase }; seen.push(st.phaseKey); }
+    });
+    return seen.map(function (k) { return { key: k, name: map[k].name, first: map[k].first }; });
+  }
+
+  function renderPhaseNav() {
+    var nav = $('phase-nav'); nav.innerHTML = '';
+    phaseList().forEach(function (p) {
+      var b = el('button', '', esc(p.name));
+      b.dataset.first = p.first;
+      b.onclick = function () { stopPlay(); goTo(p.first); };
+      nav.appendChild(b);
+    });
+  }
+  function markPhaseNav() {
+    // 高亮"当前所在阶段":最后一个 first <= cur 的阶段按钮
+    var activeFirst = -1;
+    phaseList().forEach(function (p) { if (p.first <= cur) activeFirst = p.first; });
+    var btns = $('phase-nav').querySelectorAll('button');
+    btns.forEach(function (b) {
+      b.classList.toggle('active', parseInt(b.dataset.first, 10) === activeFirst);
+    });
+  }
+
+  function goTo(i) {
+    if (!steps.length) return;
+    cur = Math.max(0, Math.min(steps.length - 1, i));
+    var st = steps[cur];
+    var stage = $('stage');
+    stage.innerHTML = '';
+    stage.classList.remove('fade-in'); void stage.offsetWidth; stage.classList.add('fade-in');
+    st.render(stage);
+    $('stage-phase-tag').textContent = '· ' + st.phase;
+    $('step-title').textContent = st.title;
+    $('step-label').textContent = (cur + 1) + ' / ' + steps.length;
+    $('progress-bar').style.width = ((cur + 1) / steps.length * 100) + '%';
+    $('btn-prev').disabled = cur === 0;
+    $('btn-first').disabled = cur === 0;
+    $('btn-next').disabled = cur === steps.length - 1;
+    $('btn-last').disabled = cur === steps.length - 1;
+    markPhaseNav();
+    // 结果卡片:到达最后一步时展示
+    var showResult = !!st.isFinal;
+    $('result-card').classList.toggle('hidden', !showResult);
+    if (showResult) fillResult();
+    if (cur === steps.length - 1 && playing) stopPlay();
+  }
+
+  function next() { if (cur < steps.length - 1) goTo(cur + 1); }
+  function prev() { if (cur > 0) goTo(cur - 1); }
+
+  // 快进:跳过连续的压缩轮 / 消息扩展步,直达下一个"里程碑"
+  function nextMilestone() {
+    var i = cur + 1;
+    if (i >= steps.length) return;
+    var startKey = steps[cur].phaseKey;
+    var startIsRound = steps[cur].roundIndex !== undefined;
+    while (i < steps.length - 1) {
+      var st = steps[i];
+      var sameKind = startIsRound ? st.roundIndex !== undefined : (st.roundIndex === undefined && st.phaseKey === startKey && !st.isFinal && st.wCalc);
+      if (!sameKind || st.phaseKey !== startKey) break;
+      i++;
+    }
+    goTo(i);
+  }
+
+  // ---------- 播放 ----------
+  function tick() {
+    if (!playing) return;
+    if (cur >= steps.length - 1) { stopPlay(); return; }
+    if ($('chk-skip').checked) nextMilestone(); else next();
+    if (cur >= steps.length - 1) { stopPlay(); return; }
+    timer = setTimeout(tick, parseInt($('speed-select').value, 10));
+  }
+  function startPlay() {
+    if (cur >= steps.length - 1) goTo(0);
+    playing = true;
+    $('btn-play').textContent = T('pause');
+    timer = setTimeout(tick, 250);
+  }
+  function stopPlay() {
+    playing = false;
+    clearTimeout(timer);
+    $('btn-play').textContent = T('play');
+  }
+
+  // ---------- 结果 ----------
+  function fillResult() {
+    var out = $('hash-out');
+    out.innerHTML = trace.finalH.map(function (x) { return '<span class="hgroup">' + h32(x) + '</span>'; }).join('');
+    $('result-meta').textContent = T('resultMeta')(trace.padInfo.originalByteLen, trace.padInfo.blockCount, trace.padInfo.blockCount * 64);
+    var tbl = $('h-table');
+    var rows = '<tr><th>' + T('thWord') + '</th>' + trace.finalH.map(function (_, i) { return '<th>' + HNAMES[i] + '</th>'; }).join('') + '</tr>';
+    rows += '<tr><td>' + T('thHex') + '</td>' + trace.finalH.map(function (x) { return '<td style="color:var(--green)">' + h32(x) + '</td>'; }).join('') + '</tr>';
+    tbl.innerHTML = rows;
+    // WebCrypto 交叉验证
+    var vl = $('verify-line');
+    vl.innerHTML = '<span class="hint">' + T('verifying') + '</span>';
+    if (window.crypto && crypto.subtle) {
+      crypto.subtle.digest('SHA-256', enc.encode(inputText)).then(function (buf) {
+        var ref = Array.from(new Uint8Array(buf)).map(V.hex8).join('');
+        if (ref === trace.finalHash) {
+          vl.innerHTML = '<div class="verify-ok">' + T('verifyOk') + '</div>';
+        } else {
+          vl.innerHTML = '<div class="verify-bad">' + T('verifyBad')(trace.finalHash, ref) + '</div>';
+        }
+      }).catch(function () { vl.innerHTML = '<span class="hint">' + T('verifyNA') + '</span>'; });
+    } else {
+      vl.innerHTML = '<span class="hint">' + T('verifyNA') + '</span>';
+    }
+  }
+
+  // ---------- 统计条 ----------
+  function renderStats() {
+    if (!trace) return;
+    var info = trace.padInfo;
+    $('input-stats').innerHTML =
+      '<span class="stat">' + T('statOriginal') + ' <b>' + info.originalByteLen + '</b> ' + T('statBytes') + ' / <b>' + info.bitLength + '</b> ' + T('statBits') + '</span>' +
+      '<span class="stat">' + T('statPadded') + ' <b>' + info.totalBytes + '</b> ' + T('statBytes') + '</span>' +
+      '<span class="stat">' + T('statBlocks') + ' <b>' + info.blockCount + '</b></span>' +
+      '<span class="stat">' + T('statRounds') + ' <b>' + (info.blockCount * 64) + '</b></span>' +
+      '<span class="stat">' + T('statSteps') + ' <b>' + steps.length + '</b></span>';
+  }
+
+  // ---------- 静态文案 ----------
+  function applyStaticI18n() {
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    document.title = T('docTitle');
+    document.querySelectorAll('[data-i18n]').forEach(function (e) { e.textContent = T(e.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-html]').forEach(function (e) { e.innerHTML = T(e.dataset.i18nHtml); });
+    document.querySelectorAll('[data-i18n-title]').forEach(function (e) { e.title = T(e.dataset.i18nTitle); });
+    $('msg-input').placeholder = T('placeholder');
+    $('btn-lang').textContent = T('langBtn');
+    $('algo-formula').innerHTML = T('algoFormula');
+    $('btn-play').textContent = playing ? T('pause') : T('play');
+  }
+
+  // ---------- 语言切换 ----------
+  function setLang(next) {
+    lang = next;
+    try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
+    var wasPlaying = playing;
+    var keepCur = cur;
+    stopPlay();
+    applyStaticI18n();
+    if (trace) {
+      buildSteps();          // 以新语言重建全部步骤文案
+      renderStats();
+      renderPhaseNav();
+      goTo(Math.max(0, keepCur));
+      if (wasPlaying) startPlay();
+    }
+  }
+
+  // ---------- 构建入口 ----------
+  function build() {
+    stopPlay();
+    inputText = $('msg-input').value;
+    var bytes = Array.from(enc.encode(inputText));
+    if (bytes.length > 4096) {
+      toast(T('truncated'));
+      bytes = bytes.slice(0, 4096);
+      inputText = new TextDecoder().decode(new Uint8Array(bytes));
+    }
+    trace = V.buildTrace(bytes);
+    buildSteps();
+    renderStats();
+    $('controls').classList.remove('hidden');
+    $('stage-card').classList.remove('hidden');
+    $('result-card').classList.add('hidden');
+    renderPhaseNav();
+    goTo(0);
+    $('controls').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // ---------- 事件绑定 ----------
+  $('btn-build').onclick = build;
+  $('btn-lang').onclick = function () { setLang(lang === 'en' ? 'zh' : 'en'); };
+  $('btn-next').onclick = function () { stopPlay(); next(); };
+  $('btn-prev').onclick = function () { stopPlay(); prev(); };
+  $('btn-first').onclick = function () { stopPlay(); goTo(0); };
+  $('btn-last').onclick = function () { stopPlay(); goTo(steps.length - 1); };
+  $('btn-play').onclick = function () { playing ? stopPlay() : startPlay(); };
+  $('speed-select').onchange = function () { if (playing) { clearTimeout(timer); timer = setTimeout(tick, parseInt(this.value, 10)); } };
+  $('btn-copy').onclick = function () {
+    if (!trace) return;
+    var txt = trace.finalHash;
+    function ok() { toast(T('copied')); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(ok, function () { fallbackCopy(txt); ok(); });
+    } else { fallbackCopy(txt); ok(); }
+  };
+  function fallbackCopy(txt) {
+    var ta = document.createElement('textarea');
+    ta.value = txt; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+  document.querySelectorAll('button.chip[data-sample]').forEach(function (b) {
+    b.onclick = function () { $('msg-input').value = b.dataset.sample; build(); };
+  });
+  document.querySelector('button.chip[data-long]').onclick = function () {
+    $('msg-input').value = T('longSample');
+    build();
+  };
+  document.addEventListener('keydown', function (e) {
+    if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (!steps.length) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); stopPlay(); next(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stopPlay(); prev(); }
+    else if (e.key === ' ') { e.preventDefault(); playing ? stopPlay() : startPlay(); }
+  });
+
+  // 初始化:应用语言(默认英文),并以默认输入 abc 演示
+  applyStaticI18n();
+  build();
+})();
+</script>
+</body>
+</html>

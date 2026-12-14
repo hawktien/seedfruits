@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Hash Function Visualizers — MD5 · SHA-1 · SHA-256 · RIPEMD-160 · SM3 · BLAKE3 · Keccak</title>
+<style>
+  :root {
+    --bg: #0b1020; --panel: #121a30; --panel2: #0e1526; --line: #24304f;
+    --text: #dbe4ff; --muted: #8fa0c9; --accent: #4f8cff; --accent2: #22d3ee;
+    --green: #34d399; --amber: #fbbf24; --pink: #f472b6; --violet: #a78bfa; --red: #f87171;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-image: radial-gradient(1200px 500px at 80% -10%, rgba(79,140,255,.14), transparent 60%),
+                      radial-gradient(900px 400px at 0% 0%, rgba(34,211,238,.08), transparent 55%);
+    min-height: 100vh; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 40px 16px 60px; }
+  h1 { margin: 0; font-size: 30px; letter-spacing: .5px; }
+  p.sub { color: var(--muted); margin: 12px 0 0; font-size: 15px; line-height: 1.8; max-width: 860px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 16px; margin-top: 28px; }
+  a.card { display: block; text-decoration: none; color: var(--text); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 16px; padding: 20px; transition: all .18s; }
+  a.card:hover { border-color: var(--accent); transform: translateY(-3px); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+  a.card h2 { margin: 0; font-size: 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .badge { font-size: 11px; padding: 3px 10px; border-radius: 999px; font-weight: 700; }
+  .badge.std { background: linear-gradient(90deg,var(--accent),var(--accent2)); color: #04102a; }
+  .badge.cn { background: linear-gradient(90deg,#ef4444,#f59e0b); color: #fff; }
+  .badge.broken { background: rgba(248,113,113,.15); color: var(--red); border: 1px solid rgba(248,113,113,.5); }
+  .badge.ok { background: rgba(52,211,153,.12); color: var(--green); border: 1px solid rgba(52,211,153,.4); }
+  a.card p { color: var(--muted); font-size: 13.5px; line-height: 1.75; margin: 10px 0 0; }
+  .meta { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .meta span { background: var(--panel2); border: 1px solid var(--line); padding: 4px 11px; border-radius: 999px; font-size: 12px; color: var(--muted); font-family: var(--mono); }
+  .features { margin-top: 34px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px 24px; }
+  .features h3 { margin: 0 0 10px; font-size: 16px; color: var(--accent2); }
+  .features ul { margin: 0; padding-left: 20px; color: var(--muted); font-size: 13.5px; line-height: 2; }
+  .features code { font-family: var(--mono); background: var(--panel2); border: 1px solid var(--line); padding: 1px 6px; border-radius: 6px; font-size: 12.5px; color: var(--accent2); }
+  footer { margin-top: 30px; color: var(--muted); font-size: 12.5px; line-height: 1.8; border-top: 1px solid var(--line); padding-top: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Hash Function Step-by-Step Visualizers</h1>
+  <p class="sub">Seven interactive walkthroughs of classic and modern cryptographic hash functions. Type any message, then step through the <em>real</em> computation — encoding, padding, message expansion, every compression round and the final digest — or let it autoplay. Each algorithm lives in its own directory with an independent, dependency-free engine.</p>
+
+  <div class="grid">
+    <a class="card" href="md5/index.html">
+      <h2>MD5 <span class="badge std">RFC 1321</span> <span class="badge broken">broken</span></h2>
+      <p>128-bit digest. Four rounds of 16 steps with functions F/G/H/I, sine-derived constants, little-endian words. Practical collisions since 2004 — educational only.</p>
+      <div class="meta"><span>128-bit</span><span>64 steps</span><span>little-endian</span></div>
+    </a>
+    <a class="card" href="sha1/index.html">
+      <h2>SHA-1 <span class="badge std">FIPS 180-4</span> <span class="badge broken">broken</span></h2>
+      <p>160-bit digest. 80-word message schedule, 80 rounds in four groups (Ch / Parity / Maj / Parity). First practical collision: SHAttered, 2017 — educational only.</p>
+      <div class="meta"><span>160-bit</span><span>80 rounds</span><span>big-endian</span></div>
+    </a>
+    <a class="card" href="sha256/index.html">
+      <h2>SHA-256 <span class="badge std">FIPS 180-4</span> <span class="badge ok">secure</span></h2>
+      <p>256-bit digest. 64-word schedule from prime cube roots, 64 rounds with Σ/σ permutations, Ch and Maj. The workhorse of modern cryptography.</p>
+      <div class="meta"><span>256-bit</span><span>64 rounds</span><span>big-endian</span></div>
+    </a>
+    <a class="card" href="ripemd160/index.html">
+      <h2>RIPEMD-160 <span class="badge std">ISO/IEC 10118-3</span></h2>
+      <p>160-bit digest with a unique dual-line design: left and right lines run 80 steps each in parallel with reversed function order, then merge crosswise. Used in Bitcoin addresses.</p>
+      <div class="meta"><span>160-bit</span><span>2 × 80 steps</span><span>little-endian</span></div>
+    </a>
+    <a class="card" href="sm3/index.html">
+      <h2>SM3 <span class="badge cn">🇨🇳 GB/T 32905-2016</span> <span class="badge ok">secure</span></h2>
+      <p>China's commercial cryptography (商用密码) hash standard. 256-bit digest, dual message arrays W/W′, SS1/SS2 feedback, P₀/P₁ permutations, XOR chaining update. Used in SM2 and TLS (RFC 8998).</p>
+      <div class="meta"><span>256-bit</span><span>64 rounds</span><span>big-endian</span></div>
+    </a>
+    <a class="card" href="blake3/index.html">
+      <h2>BLAKE3 <span class="badge std">BLAKE3 spec · 2020</span> <span class="badge ok">secure</span></h2>
+      <p>256-bit digest built for speed: 7 rounds × 8 g mixings on a 16-word state, permuted message schedule, 1024-byte chunks hashed in parallel, then merged in a binary Merkle tree. Extendable output (XOF); the demo shows the default 32-byte hash mode.</p>
+      <div class="meta"><span>256-bit</span><span>7 rounds × 8 g</span><span>Merkle tree</span><span>little-endian</span></div>
+    </a>
+    <a class="card" href="keccak/index.html">
+      <h2>Keccak-256 <span class="badge std">Keccak team · Ethereum</span> <span class="badge ok">secure</span></h2>
+      <p>256-bit sponge hash: a 5×5 grid of 64-bit lanes absorbs 136-byte blocks, then 24 rounds of θ ρ π χ ι permute the 1600-bit state. Original Keccak padding (0x01) as used by Ethereum — distinct from FIPS 202 SHA3-256 (0x06).</p>
+      <div class="meta"><span>256-bit</span><span>24 rounds</span><span>sponge</span><span>64-bit lanes</span></div>
+    </a>
+  </div>
+
+  <div class="features">
+    <h3>What every visualizer offers</h3>
+    <ul>
+      <li><strong>Real computation</strong> — every intermediate value is genuinely calculated by a standalone JS engine, verified against official test vectors and native crypto implementations.</li>
+      <li><strong>Step-by-step or autoplay</strong> — Prev/Next buttons, keyboard shortcuts (<code>←</code> <code>→</code> <code>Space</code>), 5 playback speeds, and an option to skip repetitive rounds.</li>
+      <li><strong>Full pipeline visibility</strong> — UTF-8 byte grid → color-coded padding → block splitting → message schedule/expansion → per-round register dataflow with expandable bit-level details → chaining update → final digest.</li>
+      <li><strong>Phase navigation</strong> — jump directly to Encoding, Padding, any Block, or the Result.</li>
+      <li><strong>Private by design</strong> — pure front-end, zero network requests; your input never leaves the browser.</li>
+    </ul>
+  </div>
+
+  <footer>Directory layout: one folder per algorithm (<code>md5/</code>, <code>sha1/</code>, <code>sha256/</code>, <code>ripemd160/</code>, <code>sm3/</code>, <code>blake3/</code>, <code>keccak/</code>), each containing <code>index.html</code> + its engine <code>&lt;name&gt;.js</code>. Engines also run under Node.js for offline testing.</footer>
+</div>
+</body>
+</html>

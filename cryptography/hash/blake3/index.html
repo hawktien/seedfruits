@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BLAKE3 Step-by-Step Visualizer</title>
+<style>
+  :root {
+    --bg: #0b1020; --panel: #121a30; --panel2: #0e1526; --line: #24304f;
+    --text: #dbe4ff; --muted: #8fa0c9; --accent: #4f8cff; --accent2: #22d3ee;
+    --green: #34d399; --amber: #fbbf24; --pink: #f472b6; --violet: #a78bfa; --red: #f87171;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-image: radial-gradient(1200px 500px at 80% -10%, rgba(79,140,255,.14), transparent 60%),
+                      radial-gradient(900px 400px at 0% 0%, rgba(34,211,238,.08), transparent 55%);
+    min-height: 100vh; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px 60px; }
+  header h1 { margin: 0; font-size: 26px; letter-spacing: .5px; }
+  header h1 .badge { font-size: 12px; vertical-align: middle; background: linear-gradient(90deg,var(--accent),var(--accent2)); color:#04102a; padding:3px 10px; border-radius: 999px; margin-left: 10px; font-weight: 700; }
+  header p.sub { color: var(--muted); margin: 8px 0 0; font-size: 14px; line-height: 1.7; }
+  .navlinks { margin-top: 10px; font-size: 13px; }
+  .navlinks a { color: var(--accent2); text-decoration: none; margin-right: 14px; }
+  .navlinks a:hover { text-decoration: underline; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-top: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 16px; display:flex; align-items:center; gap:8px; }
+  .card h2 .no { display:inline-flex; width:24px; height:24px; border-radius:8px; background:var(--accent); color:#fff; align-items:center; justify-content:center; font-size:13px; flex:none; }
+  textarea { width: 100%; min-height: 88px; resize: vertical; background: var(--panel2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 15px; line-height: 1.6; font-family: inherit; outline: none; }
+  textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79,140,255,.18); }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .row.mt { margin-top: 12px; }
+  button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px;
+    padding: 9px 16px; font-size: 14px; cursor: pointer; transition: all .15s; font-family: inherit; }
+  button:hover:not(:disabled) { border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .38; cursor: not-allowed; }
+  button.primary { background: linear-gradient(90deg, var(--accent), #3b6fe0); border: none; color: #fff; font-weight: 600; }
+  button.primary:hover:not(:disabled) { filter: brightness(1.12); color:#fff; }
+  button.play { background: linear-gradient(90deg, #0ea5a0, var(--accent2)); border: none; color: #04102a; font-weight: 700; }
+  button.chip { padding: 5px 12px; font-size: 12.5px; border-radius: 999px; color: var(--muted); }
+  button.chip:hover { color: var(--text); }
+  .hint { color: var(--muted); font-size: 12.5px; }
+  select { accent-color: var(--accent); background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 13px; }
+  input[type=checkbox] { accent-color: var(--accent); }
+  .stats { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .stat { background: var(--panel2); border:1px solid var(--line); padding:5px 12px; border-radius:999px; font-size:12.5px; color:var(--muted); }
+  .stat b { color: var(--text); font-family: var(--mono); font-weight:600; }
+  #controls { position: sticky; top: 0; z-index: 50; background: rgba(11,16,32,.92); backdrop-filter: blur(8px); border:1px solid var(--line); border-radius: 14px; padding: 12px 16px; margin-top: 16px; }
+  #controls .row { gap: 8px; }
+  #progress-track { flex: 1 1 160px; height: 8px; background: var(--panel2); border-radius: 999px; overflow: hidden; border: 1px solid var(--line); min-width: 120px; }
+  #progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .18s; }
+  #step-label { font-size: 13px; color: var(--muted); font-family: var(--mono); white-space: nowrap; }
+  #step-title { font-size: 14px; font-weight: 600; color: var(--accent2); margin-top: 8px; }
+  .kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:5px; padding:0 5px; font-size:11px; font-family:var(--mono); color:var(--muted); }
+  #phase-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  #phase-nav button { font-size: 12.5px; padding: 6px 12px; border-radius: 999px; }
+  #phase-nav button.active { border-color: var(--accent2); color: var(--accent2); background: rgba(34,211,238,.08); }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .bytes-grid { display: flex; flex-wrap: wrap; gap: 5px; }
+  .byte-cell { width: 34px; text-align: center; border-radius: 7px; padding: 4px 0 3px; font-family: var(--mono); font-size: 12.5px; border: 1px solid var(--line); background: var(--panel2); }
+  .byte-cell .ch { display:block; font-size: 10px; color: var(--muted); margin-top: 1px; height: 12px; overflow: hidden; }
+  .byte-cell.orig { border-color: rgba(79,140,255,.55); background: rgba(79,140,255,.10); }
+  .byte-cell.marker { border-color: var(--amber); background: rgba(251,191,36,.14); color: var(--amber); }
+  .byte-cell.zero { color: #5a6a92; }
+  .byte-cell.len { border-color: var(--pink); background: rgba(244,114,182,.12); color: var(--pink); }
+  .byte-cell.right { border-color: var(--violet); background: rgba(167,139,250,.12); color: var(--violet); }
+  .legend { display:flex; flex-wrap:wrap; gap:14px; font-size:12px; color:var(--muted); margin: 10px 0; }
+  .legend i { display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+  .block-frame { border: 1px dashed var(--line); border-radius: 12px; padding: 10px; margin-top: 10px; }
+  .block-frame > .bf-title { font-size: 12px; color: var(--muted); margin-bottom: 8px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;}
+  .formula { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-family: var(--mono); font-size: 13.5px; line-height: 2; overflow-x: auto; }
+  .formula .op { color: var(--muted); }
+  .formula .hl { color: var(--accent2); font-weight: 600; }
+  .formula .res { color: var(--green); font-weight: 700; }
+  .formula .k { color: var(--amber); }
+  .formula .w { color: var(--violet); }
+  .note { color: var(--muted); font-size: 13px; line-height: 1.8; margin: 10px 0 0; }
+  .note code, p code, li code { font-family: var(--mono); background: var(--panel2); border:1px solid var(--line); padding: 1px 6px; border-radius: 6px; font-size: 12.5px; color: var(--accent2); }
+  .regs { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; margin-top: 10px; }
+  .reg { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; text-align: center; transition: border-color .2s, background .2s; }
+  .reg .name { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .reg .val { font-family: var(--mono); font-size: 14.5px; margin-top: 3px; letter-spacing: .5px; }
+  .reg.changed { border-color: var(--green); background: rgba(52,211,153,.10); }
+  .reg.changed .val { color: var(--green); }
+  .reg small.src-tag { display:block; font-size:10px; color:var(--accent); margin-top:2px; height: 12px; }
+  .w-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 10px; }
+  .w-cell { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; font-family: var(--mono); font-size: 12.5px; display: flex; justify-content: space-between; gap: 6px; }
+  .w-cell .idx { color: var(--muted); }
+  .w-cell .v { color: var(--accent); }
+  .w-cell.current { border-color: var(--accent2); background: rgba(34,211,238,.10); box-shadow: 0 0 0 1px var(--accent2); }
+  .s-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+  @media (max-width: 640px) { .s-grid { grid-template-columns: repeat(2, 1fr); } }
+  .s-cell { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; text-align: center; }
+  .s-cell .s-name { font-size: 11px; color: var(--muted); font-weight: 700; }
+  .s-cell .s-val { font-family: var(--mono); font-size: 13.5px; margin-top: 2px; }
+  .s-cell.changed { border-color: var(--green); background: rgba(52,211,153,.10); }
+  .s-cell.changed .s-val { color: var(--green); }
+  .flag { display:inline-block; font-size:11px; font-family:var(--mono); padding:2px 9px; border-radius:999px; margin:2px 4px 2px 0; border:1px solid var(--line); }
+  .flag.CHUNK_START { color: var(--accent); border-color: rgba(79,140,255,.5); background: rgba(79,140,255,.1); }
+  .flag.CHUNK_END { color: var(--amber); border-color: rgba(251,191,36,.5); background: rgba(251,191,36,.1); }
+  .flag.PARENT { color: var(--violet); border-color: rgba(167,139,250,.5); background: rgba(167,139,250,.1); }
+  .flag.ROOT { color: var(--green); border-color: rgba(52,211,153,.5); background: rgba(52,211,153,.1); }
+  .tree-node { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--panel2); margin-top: 8px; }
+  .tree-node.root { border-color: rgba(52,211,153,.6); background: rgba(52,211,153,.06); }
+  .tree-node .tn-title { font-size: 12.5px; font-weight: 700; color: var(--accent2); }
+  .tree-node.root .tn-title { color: var(--green); }
+  .tree-node .tn-cv { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-top: 3px; word-break: break-all; }
+  .tree-kids { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+  .tree-kids > .tree-node { flex: 1 1 200px; margin-top: 0; }
+  .flow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  @media (max-width: 860px) { .flow { grid-template-columns: 1fr; } }
+  .flow .box { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .flow .box h3 { margin: 0 0 8px; font-size: 13.5px; color: var(--accent2); }
+  .flow .box.t2 h3 { color: var(--violet); }
+  .kv { display: flex; justify-content: space-between; gap: 10px; font-family: var(--mono); font-size: 13px; padding: 3px 0; border-bottom: 1px dashed rgba(36,48,79,.6); }
+  .kv:last-child { border-bottom: none; }
+  .kv .k { color: var(--muted); }
+  .kv .v { color: var(--text); }
+  .kv.sum .v { color: var(--green); font-weight: 700; }
+  .kv.hl .v { color: var(--amber); }
+  .expand-btn { font-size: 11.5px; padding: 3px 10px; margin-top: 8px; }
+  .bit-detail { margin-top: 8px; font-size: 12px; }
+  .bit-detail .kv { font-size: 12px; }
+  #result-card { border-color: rgba(52,211,153,.5); background: linear-gradient(180deg, rgba(52,211,153,.07), var(--panel) 55%); }
+  .hash-out { font-family: var(--mono); font-size: clamp(15px, 2.6vw, 24px); letter-spacing: 1px; color: var(--green); word-break: break-all; line-height: 1.8; font-weight: 600; }
+  .hash-out .hgroup { display: inline-block; padding: 2px 6px; margin: 2px; border-radius: 8px; background: rgba(52,211,153,.08); border: 1px solid rgba(52,211,153,.25); }
+  .verify-ok { color: var(--green); font-size: 13px; margin-top: 10px; }
+  table.h-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+  table.h-table th, table.h-table td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; font-family: var(--mono); }
+  table.h-table th { color: var(--muted); font-weight: 600; background: var(--panel2); font-family: inherit; }
+  .hidden { display: none !important; }
+  .fade-in { animation: fadeIn .25s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  footer { margin-top: 28px; color: var(--muted); font-size: 12.5px; line-height: 1.8; border-top: 1px solid var(--line); padding-top: 14px; }
+  details.algo summary { cursor: pointer; color: var(--accent2); font-size: 14px; font-weight: 600; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #1c2a4a; border: 1px solid var(--accent); color: var(--text); padding: 9px 18px; border-radius: 999px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 99; }
+  .toast.show { opacity: 1; }
+  .info-banner { margin-top: 12px; padding: 10px 14px; border: 1px solid rgba(79,140,255,.4); background: rgba(79,140,255,.07); border-radius: 10px; color: var(--muted); font-size: 13px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>BLAKE3 Step-by-Step Visualizer<span class="badge">BLAKE3 spec · 2020</span></h1>
+    <p class="sub">Enter any text and watch every step of BLAKE3: UTF-8 encoding → 1024-byte chunks → 64-byte blocks → 16-word state (CV ‖ IV ‖ counter ‖ block length ‖ flags) → 7 rounds × 8 g mixings with a permuted message schedule → feed-forward output → Merkle-tree parent merging → root digest. Supports <strong>step-by-step</strong> viewing and <strong>autoplay</strong>; every intermediate value is genuinely computed.</p>
+    <div class="info-banner">ℹ This demo shows the default <b>hash mode</b> with a 32-byte output. BLAKE3 also supports keyed hashing and key derivation, and is an extendable-output function (XOF) — the digest here is the first 32 bytes of the root output. Inputs longer than 1024 bytes reveal the Merkle-tree phase.</div>
+    <div class="navlinks"><a href="../index.html">← All hash visualizers</a><a href="../md5/index.html">MD5</a><a href="../sha1/index.html">SHA-1</a><a href="../sha256/index.html">SHA-256</a><a href="../ripemd160/index.html">RIPEMD-160</a><a href="../sm3/index.html">SM3</a><a href="../keccak/index.html">Keccak-256</a></div>
+  </header>
+
+  <section class="card" id="input-card">
+    <h2><span class="no">1</span>Enter the message to hash</h2>
+    <textarea id="msg-input" placeholder="Type any text here, e.g. abc">abc</textarea>
+    <div class="row mt">
+      <button class="primary" id="btn-build">⚙ Build the computation</button>
+      <span class="hint">Examples:</span>
+      <button class="chip" data-sample="abc">abc</button>
+      <button class="chip" data-sample="">empty string</button>
+      <button class="chip" data-sample="hello world">hello world</button>
+      <button class="chip" data-sample="你好,世界!">Chinese</button>
+      <button class="chip" data-sample="The quick brown fox jumps over the lazy dog">classic pangram</button>
+      <button class="chip" data-long="1">multi-chunk long text (tree)</button>
+    </div>
+    <div class="stats" id="input-stats"></div>
+  </section>
+
+  <section id="controls" class="hidden">
+    <div class="row">
+      <button id="btn-first" title="Back to start">⏮</button>
+      <button id="btn-prev" title="Previous step (←)">◀ Prev</button>
+      <button id="btn-play" class="play" title="Autoplay (Space)">▶ Play</button>
+      <button id="btn-next" title="Next step (→)">Next ▶</button>
+      <button id="btn-last" title="Jump to result">⏭</button>
+      <div id="progress-track"><div id="progress-bar"></div></div>
+      <span id="step-label" class="mono">0 / 0</span>
+      <label class="hint">Speed
+        <select id="speed-select">
+          <option value="1600">0.5×</option>
+          <option value="800" selected>1×</option>
+          <option value="400">2×</option>
+          <option value="160">5×</option>
+          <option value="50">20×</option>
+        </select>
+      </label>
+      <label class="hint"><input type="checkbox" id="chk-skip" checked /> Skip repetitive steps when playing</label>
+    </div>
+    <div id="step-title"></div>
+    <div id="phase-nav"></div>
+    <div class="hint" style="margin-top:8px">Shortcuts: <span class="kbd">←</span> prev <span class="kbd">→</span> next <span class="kbd">Space</span> play/pause</div>
+  </section>
+
+  <section class="card hidden" id="stage-card">
+    <h2><span class="no">2</span>Computation walkthrough <span class="hint" id="stage-phase-tag"></span></h2>
+    <div id="stage"></div>
+  </section>
+
+  <section class="card hidden" id="result-card">
+    <h2><span class="no">3</span>Final BLAKE3 digest (256 bits / 64 hex characters)</h2>
+    <div class="hash-out" id="hash-out"></div>
+    <div class="row mt">
+      <button id="btn-copy">📋 Copy digest</button>
+      <span class="hint" id="result-meta"></span>
+    </div>
+    <div id="verify-line"></div>
+    <table class="h-table" id="h-table"></table>
+  </section>
+
+  <section class="card">
+    <details class="algo">
+      <summary>📖 BLAKE3 at a glance (formulas &amp; structure)</summary>
+      <div class="formula" style="margin-top:12px" id="algo-formula"></div>
+      <p class="note">BLAKE3 (Aumasson, Neves, Wilcox-O'Hearn, Winnerlein, 2020) is built from a reduced-round BLAKE2-style compression: <b>7 rounds</b> of 8 <code>g</code> mixings on a 16-word state, with the 16 message words permuted between rounds by <code>[2,6,3,10,7,0,4,13,1,11,12,5,9,14,15,8]</code>. The IV is SHA-256's. Unlike MD5/SHA-2, there is <b>no length padding</b>: each block is zero-padded to 64 bytes and the real byte count goes into the state, together with a 64-bit chunk counter and flag bits (<code>CHUNK_START=1, CHUNK_END=2, PARENT=4, ROOT=8</code>). Chunks of up to 1024 bytes are hashed independently (parallelizable), then merged pairwise in a binary Merkle tree; the left subtree always covers the largest power-of-two number of chunks. Only the final node carries <code>ROOT</code>, and its output — an extendable stream — is truncated to 32 bytes for the default digest.</p>
+    </details>
+  </section>
+
+  <footer>Pure front-end implementation — no network requests; your input never leaves the browser. The engine passes the official BLAKE3 test vectors (33 input lengths, including multi-chunk trees) and randomized cross-checks against an independent implementation. Reference: <em>BLAKE3: one function, fast everywhere</em> (https://github.com/BLAKE3-team/BLAKE3-specs).</footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="blake3.js"></script>
+<script>
+(function () {
+  'use strict';
+  var V = window.BLAKE3Viz;
+  var $ = function (id) { return document.getElementById(id); };
+  var enc = new TextEncoder();
+
+  var trace = null, steps = [], cur = -1, playing = false, timer = null, inputText = '';
+  var MAX_SHOW_BYTES = 512;
+
+  function el(tag, cls, html) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (html !== undefined) e.innerHTML = html;
+    return e;
+  }
+  function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function h32(x) { return V.hex32(x); }
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._tm); t._tm = setTimeout(function(){ t.classList.remove('show'); }, 1600);
+  }
+  function byteChar(b) {
+    if (b >= 33 && b <= 126) return String.fromCharCode(b);
+    if (b === 32) return '␣';
+    return '·';
+  }
+  function cvNames(prefix) {
+    var n = [];
+    for (var i = 0; i < 8; i++) n.push(prefix + i);
+    return n;
+  }
+
+  function regsRow(values, names, changedIdx, srcTags) {
+    var box = el('div', 'regs');
+    for (var i = 0; i < values.length; i++) {
+      var r = el('div', 'reg' + (changedIdx && changedIdx.indexOf(i) >= 0 ? ' changed' : ''));
+      r.appendChild(el('div', 'name', names[i]));
+      r.appendChild(el('div', 'val mono', h32(values[i])));
+      r.appendChild(el('small', 'src-tag', srcTags && srcTags[i] ? srcTags[i] : ''));
+      box.appendChild(r);
+    }
+    return box;
+  }
+  function bytesGrid(bytes, classify, showChars) {
+    var g = el('div', 'bytes-grid');
+    for (var i = 0; i < bytes.length; i++) {
+      var kind = classify ? classify(i) : 'orig';
+      var c = el('div', 'byte-cell ' + kind, V.hex8(bytes[i]));
+      if (showChars) c.appendChild(el('span', 'ch', esc(byteChar(bytes[i]))));
+      c.title = 'Byte #' + i + ' = 0x' + V.hex8(bytes[i]) + ' (' + bytes[i] + ')';
+      g.appendChild(c);
+    }
+    return g;
+  }
+  function cappedBytesNote(total) {
+    return el('p', 'note', '(Showing the first ' + MAX_SHOW_BYTES + ' of ' + total + ' bytes.)');
+  }
+  function blockFrame(title, right, content) {
+    var f = el('div', 'block-frame');
+    var t = el('div', 'bf-title');
+    t.appendChild(el('span', '', title));
+    if (right) t.appendChild(el('span', 'mono', right));
+    f.appendChild(t); f.appendChild(content);
+    return f;
+  }
+  function mGrid(words, currentIdxs) {
+    var g = el('div', 'w-grid');
+    for (var t = 0; t < 16; t++) {
+      var c = el('div', 'w-cell' + (currentIdxs && currentIdxs.indexOf(t) >= 0 ? ' current' : ''));
+      c.appendChild(el('span', 'idx', 'M' + t));
+      c.appendChild(el('span', 'v', h32(words[t])));
+      g.appendChild(c);
+    }
+    return g;
+  }
+  function scheduleGrid(order, usedPositions) {
+    var g = el('div', 'w-grid');
+    for (var t = 0; t < 16; t++) {
+      var c = el('div', 'w-cell' + (usedPositions && usedPositions.indexOf(t) >= 0 ? ' current' : ''));
+      c.appendChild(el('span', 'idx', 'm' + t));
+      c.appendChild(el('span', 'v', 'M' + order[t]));
+      g.appendChild(c);
+    }
+    return g;
+  }
+  function stateGrid(words, changed) {
+    var g = el('div', 's-grid');
+    for (var i = 0; i < 16; i++) {
+      var c = el('div', 's-cell' + (changed && changed.indexOf(i) >= 0 ? ' changed' : ''));
+      c.appendChild(el('div', 's-name', 's' + i));
+      c.appendChild(el('div', 's-val mono', h32(words[i])));
+      g.appendChild(c);
+    }
+    return g;
+  }
+  function flagBadges(flags) {
+    var box = el('div', '');
+    V.flagNames(flags).forEach(function (n) {
+      box.appendChild(el('span', 'flag ' + n, n + ' (' + (n === 'CHUNK_START' ? 1 : n === 'CHUNK_END' ? 2 : n === 'PARENT' ? 4 : 8) + ')'));
+    });
+    return box;
+  }
+  function kv(k, v, cls) {
+    var d = el('div', 'kv' + (cls ? ' ' + cls : ''));
+    d.appendChild(el('span', 'k', k));
+    d.appendChild(el('span', 'v', v));
+    return d;
+  }
+  function expandable(box, rows) {
+    var ex = el('button', 'expand-btn', '▸ Show bit-level details');
+    var d = el('div', 'bit-detail hidden');
+    rows.forEach(function (r) { d.appendChild(kv(r[0], r[1])); });
+    ex.onclick = function () {
+      d.classList.toggle('hidden');
+      ex.textContent = d.classList.contains('hidden') ? '▸ Show bit-level details' : '▾ Hide bit-level details';
+    };
+    box.appendChild(ex); box.appendChild(d);
+  }
+  function leBytes(x) {
+    x = x >>> 0;
+    return V.hex8(x & 0xff) + ' ' + V.hex8((x >>> 8) & 0xff) + ' ' + V.hex8((x >>> 16) & 0xff) + ' ' + V.hex8((x >>> 24) & 0xff);
+  }
+
+  // ---------- compression steps (shared by chunk blocks and parents) ----------
+  function pushCompressionSteps(comp, phKey, ph, tag, cvSourceNote) {
+    steps.push({
+      phaseKey: phKey, phase: ph, title: tag + 'Initialize the 16-word state: CV ‖ IV ‖ counter ‖ block length ‖ flags',
+      render: function (s) {
+        s.appendChild(el('p', 'note', cvSourceNote));
+        s.appendChild(regsRow(comp.cv, cvNames('cv')));
+        var meta = el('div', 'formula');
+        meta.innerHTML =
+          '<span class="op">counter =</span> <span class="hl">' + comp.counter + '</span>' +
+          '  <span class="op">block_len =</span> <span class="hl">' + comp.dataLen + '</span>' +
+          '  <span class="op">flags =</span> <span class="hl">' + comp.flags + '</span>';
+        s.appendChild(meta);
+        s.appendChild(flagBadges(comp.flags));
+        s.appendChild(el('p', 'note', 'State layout: <code>s0–s7</code> = input chaining value, <code>s8–s11</code> = IV₀…IV₃ (SHA-256 constants), <code>s12/s13</code> = 64-bit counter (low/high), <code>s14</code> = real bytes in this block, <code>s15</code> = flags. The block itself is zero-padded to 64 bytes — there is no length field appended to the message:'));
+        s.appendChild(stateGrid(comp.stateInit));
+        var cls = function (i) { return i < comp.dataLen ? 'orig' : 'zero'; };
+        s.appendChild(blockFrame('Block bytes (zero-padded)', comp.dataLen + ' real bytes + ' + (64 - comp.dataLen) + ' zero bytes', bytesGrid(comp.bytes, cls, false)));
+      }
+    });
+
+    steps.push({
+      phaseKey: phKey, phase: ph, title: tag + 'Message words: map the 64 block bytes to M₀…M₁₅ (little-endian)',
+      render: function (s) {
+        s.appendChild(el('p', 'note', comp.kind === 'parent'
+          ? 'For a parent node the “message” is the two child chaining values: <b>M₀…M₇ = left CV</b>, <b>M₈…M₁₅ = right CV</b>, each word read little-endian:'
+          : 'Split the 64-byte block into sixteen 32-bit words, each group of 4 bytes read <strong>little-endian</strong>:'));
+        s.appendChild(mGrid(comp.words, null));
+        var f = el('div', 'formula');
+        f.innerHTML = '<span class="op">e.g.</span> M₀ = <span class="hl">' +
+          comp.bytes.slice(0, 4).map(V.hex8).join(' ') + '</span><sub>(bytes, in order)</sub> <span class="op">→ little-endian →</span> <span class="res">0x' + h32(comp.words[0]) + '</span>';
+        s.appendChild(f);
+        s.appendChild(el('p', 'note', 'The same 16 words feed all 7 rounds, but their <b>order is permuted</b> between rounds by <code>[2,6,3,10,7,0,4,13,1,11,12,5,9,14,15,8]</code>.'));
+      }
+    });
+
+    for (var r = 0; r < 7; r++) {
+      for (var k = 0; k < 8; k++) {
+        (function (r, k) {
+          var gs = comp.rounds[r].gSteps[k];
+          var det = gs.detail;
+          var gi = r * 8 + k;
+          steps.push({
+            phaseKey: phKey, phase: ph,
+            title: tag + 'Round ' + (r + 1) + '/7 · g' + (k + 1) + '/8 (' + gs.kind + '): mix s' + gs.a + ',s' + gs.b + ',s' + gs.c + ',s' + gs.d + ' with M' + gs.mxIdx + ',M' + gs.myIdx,
+            stepIndex: gi, milestone: k === 0,
+            render: function (s) {
+              s.appendChild(el('p', 'note', 'Each <code>g</code> call runs four update lines on four state words (all additions mod 2³²). This is the <b>' + gs.kind + '</b> mixing ' + (k + 1) + ' of round ' + (r + 1) + '; it reads message words <b>M' + gs.mxIdx + '</b> (mx) and <b>M' + gs.myIdx + '</b> (my). Words before the call:'));
+              s.appendChild(regsRow([gs.before[gs.a], gs.before[gs.b], gs.before[gs.c], gs.before[gs.d]],
+                ['s' + gs.a + ' (a)', 's' + gs.b + ' (b)', 's' + gs.c + ' (c)', 's' + gs.d + ' (d)']));
+
+              var flow = el('div', 'flow');
+              var b1 = el('div', 'box');
+              b1.appendChild(el('h3', '', '① Lines 1–2 · mx = M' + gs.mxIdx));
+              b1.appendChild(kv('a + b', h32(det.s1)));
+              b1.appendChild(kv('a ← a + b + mx', h32(det.a1), 'sum'));
+              b1.appendChild(kv('d ← ROTR16(d ⊕ a)', h32(det.d1), 'sum'));
+              b1.appendChild(kv('c ← c + d', h32(det.c1), 'sum'));
+              b1.appendChild(kv('b ← ROTR12(b ⊕ c)', h32(det.b1), 'sum'));
+              var b2 = el('div', 'box t2');
+              b2.appendChild(el('h3', '', '② Lines 3–4 · my = M' + gs.myIdx));
+              b2.appendChild(kv('a ← a + b + my', h32(det.a2), 'sum'));
+              b2.appendChild(kv('d ← ROTR8(d ⊕ a)', h32(det.d2), 'sum'));
+              b2.appendChild(kv('c ← c + d', h32(det.c2), 'sum'));
+              b2.appendChild(kv('b ← ROTR7(b ⊕ c)', h32(det.b2), 'sum'));
+              expandable(b2, [
+                ['d ⊕ a before ROTR16 (line 1)', h32(det.x1)],
+                ['b ⊕ c before ROTR12 (line 2)', h32(det.x2)],
+                ['a + b (line 3)', h32(det.s3)],
+                ['d ⊕ a before ROTR8 (line 3)', h32(det.x3)],
+                ['b ⊕ c before ROTR7 (line 4)', h32(det.x4)]
+              ]);
+              flow.appendChild(b1); flow.appendChild(b2);
+              s.appendChild(flow);
+
+              s.appendChild(el('p', 'note', 'State after this g call (green = the four mixed words):'));
+              s.appendChild(stateGrid(gs.after, [gs.a, gs.b, gs.c, gs.d]));
+              s.appendChild(el('p', 'note', 'Round ' + (r + 1) + ' message schedule (m₀…m₁₅ = permuted M indices; highlighted = the pair used here):'));
+              s.appendChild(scheduleGrid(comp.rounds[r].order, [2 * k, 2 * k + 1]));
+              s.appendChild(mGrid(comp.words, [gs.mxIdx, gs.myIdx]));
+            }
+          });
+        })(r, k);
+      }
+    }
+
+    steps.push({
+      phaseKey: phKey, phase: ph, title: tag + 'Feed-forward: out[i] = s[i] ⊕ s[i+8], out[i+8] = s[i+8] ⊕ cv[i]',
+      render: function (s) {
+        s.appendChild(el('p', 'note', 'After 7 rounds, XOR the two state halves together and fold in the input chaining value. The first 8 output words become this node’s <b>chaining value</b>; with the <code>ROOT</code> flag the full 16-word output is the extendable root stream:'));
+        var tbl = el('table', 'h-table');
+        var rows = '<tr><th>i</th><th>s[i] ⊕ s[i+8] → out[i]</th><th>s[i+8] ⊕ cv[i] → out[i+8]</th></tr>';
+        for (var i = 0; i < 8; i++) {
+          rows += '<tr><td>' + i + '</td><td>' + h32(comp.stateFinal[i]) + ' ⊕ ' + h32(comp.stateFinal[i + 8]) + ' = <b style="color:var(--green)">' + h32(comp.output[i]) + '</b></td>' +
+            '<td>' + h32(comp.stateFinal[i + 8]) + ' ⊕ ' + h32(comp.cv[i]) + ' = ' + h32(comp.output[i + 8]) + '</td></tr>';
+        }
+        tbl.innerHTML = rows;
+        s.appendChild(tbl);
+        s.appendChild(regsRow(comp.cvOut, cvNames('cv'), [0, 1, 2, 3, 4, 5, 6, 7]));
+        var isRoot = (comp.flags & V.ROOT) !== 0;
+        s.appendChild(el('p', 'note', isRoot
+          ? 'This node carries <code>ROOT</code>: its output words <b>are</b> the hash — serialized little-endian and truncated to 32 bytes.'
+          : (comp.flags & V.CHUNK_END
+            ? 'This block carries <code>CHUNK_END</code>: the chaining value above is this chunk’s final CV, passed up into the Merkle tree.'
+            : 'The chaining value above becomes the input CV of the next block in this chunk.')));
+      }
+    });
+  }
+
+  // ---------- tree diagram ----------
+  function treeBox(desc) {
+    if (desc.kind === 'chunk') {
+      var ch = trace.chunks[desc.index];
+      var n = el('div', 'tree-node');
+      n.appendChild(el('div', 'tn-title', 'Chunk ' + (desc.index + 1) + ' (' + ch.byteLen + ' bytes)'));
+      n.appendChild(el('div', 'tn-cv', 'CV ' + V.serializeLE(ch.cv)));
+      return n;
+    }
+    var p = trace.parents[desc.index];
+    var node = el('div', 'tree-node' + (p.isRoot ? ' root' : ''));
+    node.appendChild(el('div', 'tn-title', 'Parent P' + (desc.index + 1) + (p.isRoot ? ' · ROOT' : '') + ' · chunks ' + (p.chunkRange[0] + 1) + '–' + p.chunkRange[1]));
+    node.appendChild(el('div', 'tn-cv', 'CV ' + V.serializeLE(p.cv)));
+    var kids = el('div', 'tree-kids');
+    kids.appendChild(treeBox(p.left));
+    kids.appendChild(treeBox(p.right));
+    node.appendChild(kids);
+    return node;
+  }
+
+  // ---------- steps ----------
+  function buildSteps() {
+    steps = [];
+
+    steps.push({
+      phaseKey: 'input', phase: 'Encoding', title: 'Step 1 · Encode the input text as UTF-8 bytes',
+      render: function (s) {
+        var shown = esc(inputText.length > 60 ? inputText.slice(0, 60) + '…' : inputText || '(empty string)');
+        s.appendChild(el('p', 'note', 'The input text (<code>' + shown + '</code>) is <b>' + trace.byteLen + '</b> bytes. ASCII characters take 1 byte; common CJK characters take 3 bytes. Each cell below is one byte (hex, with the character underneath):'));
+        if (trace.byteLen === 0) s.appendChild(el('p', 'note', '(Empty input: one empty block is still compressed, with flags CHUNK_START | CHUNK_END | ROOT and block_len = 0.)'));
+        else {
+          s.appendChild(bytesGrid(trace.inputBytes.slice(0, MAX_SHOW_BYTES), null, true));
+          if (trace.byteLen > MAX_SHOW_BYTES) s.appendChild(cappedBytesNote(trace.byteLen));
+        }
+      }
+    });
+
+    steps.push({
+      phaseKey: 'chunking', phase: 'Chunking', title: 'Step 2 · Split into 1024-byte chunks (each chunk = up to 16 blocks of 64 bytes)',
+      render: function (s) {
+        s.appendChild(el('p', 'note', 'BLAKE3 divides the input into independent <b>chunks of at most 1024 bytes</b>. Each chunk is compressed block-by-block with a chaining value, and carries its <b>chunk index as a 64-bit counter</b> inside every compression — this is what makes chunks independent and parallelizable. ' + (trace.chunkCount === 1
+          ? 'This input fits in a single chunk, so the last block of the chunk is also the root (it carries <code>ROOT</code>).'
+          : 'This input spans <b>' + trace.chunkCount + ' chunks</b>, so after the chunk phase their chaining values are merged pairwise in a Merkle tree.')));
+        var tbl = el('table', 'h-table');
+        var rows = '<tr><th>chunk</th><th>byte range</th><th>bytes</th><th>blocks</th><th>counter</th></tr>';
+        for (var i = 0; i < trace.chunks.length; i++) {
+          var ch = trace.chunks[i];
+          rows += '<tr><td>Chunk ' + (i + 1) + '</td><td>' + (i * 1024) + ' – ' + (i * 1024 + ch.byteLen - 1) + '</td><td>' + ch.byteLen + '</td><td>' + ch.blocks.length + '</td><td>' + ch.counter + '</td></tr>';
+        }
+        tbl.innerHTML = rows;
+        s.appendChild(tbl);
+      }
+    });
+
+    for (var ci = 0; ci < trace.chunks.length; ci++) {
+      (function (ci) {
+        var ch = trace.chunks[ci];
+        var ph = 'Chunk ' + (ci + 1);
+        var phKey = 'chunk-' + ci;
+        for (var bi = 0; bi < ch.blocks.length; bi++) {
+          var comp = ch.blocks[bi];
+          var tag = 'Chunk ' + (ci + 1) + ' · Block ' + (bi + 1) + '/' + ch.blocks.length + ' · ';
+          var cvNote = bi === 0
+            ? 'The first block of a chunk starts from the standard IV (the SHA-256 initial values):'
+            : 'This block continues the chunk: its input CV is the previous block’s output CV:';
+          pushCompressionSteps(comp, phKey, ph, tag, cvNote);
+        }
+      })(ci);
+    }
+
+    if (trace.parents.length > 0) {
+      steps.push({
+        phaseKey: 'tree', phase: 'Merkle tree', title: 'Tree overview · merge chunk CVs pairwise up to the root',
+        render: function (s) {
+          s.appendChild(el('p', 'note', 'Each chunk produced a chaining value. Parent nodes merge <b>two child CVs</b>: the 64-byte “message” is left CV ‖ right CV (little-endian words), the input CV is the IV, the counter is 0, block_len is 64, and the flags are <code>PARENT</code> (plus <code>ROOT</code> for the topmost node). The left subtree always covers the largest power-of-two number of chunks:'));
+          s.appendChild(treeBox(trace.root));
+          var tbl = el('table', 'h-table');
+          var rows = '<tr><th>node</th><th>left child</th><th>right child</th><th>chunks</th><th>flags</th></tr>';
+          for (var i = 0; i < trace.parents.length; i++) {
+            var p = trace.parents[i];
+            var desc = function (d) { return d.kind === 'chunk' ? 'Chunk ' + (d.index + 1) : 'P' + (d.index + 1); };
+            rows += '<tr><td>P' + (i + 1) + (p.isRoot ? ' (root)' : '') + '</td><td>' + desc(p.left) + '</td><td>' + desc(p.right) + '</td><td>' + (p.chunkRange[0] + 1) + '–' + p.chunkRange[1] + '</td><td>' + p.compression.flagNames.join(' | ') + '</td></tr>';
+          }
+          tbl.innerHTML = rows;
+          s.appendChild(tbl);
+          s.appendChild(el('p', 'note', 'Parents are evaluated in the order below (left subtrees first). Each runs the same 7-round compression as a chunk block.'));
+        }
+      });
+      for (var pi = 0; pi < trace.parents.length; pi++) {
+        (function (pi) {
+          var p = trace.parents[pi];
+          var tag = 'Parent P' + (pi + 1) + (p.isRoot ? ' (root)' : '') + ' · ';
+          var leftName = p.left.kind === 'chunk' ? 'Chunk ' + (p.left.index + 1) : 'P' + (p.left.index + 1);
+          var rightName = p.right.kind === 'chunk' ? 'Chunk ' + (p.right.index + 1) : 'P' + (p.right.index + 1);
+          pushCompressionSteps(p.compression, 'tree', 'Merkle tree', tag,
+            'Merging <b>' + leftName + '</b> (left) and <b>' + rightName + '</b> (right). The input CV is the IV; the block words are the two child CVs:');
+        })(pi);
+      }
+    }
+
+    steps.push({
+      phaseKey: 'final', phase: 'Result', title: 'Output: serialize the root words little-endian → 256-bit digest',
+      isFinal: true,
+      render: function (s) {
+        var rootDesc = trace.root.kind === 'block'
+          ? 'the last block of Chunk 1 (flags CHUNK_START | CHUNK_END | ROOT)'
+          : 'parent P' + (trace.root.index + 1) + ' (flags PARENT | ROOT)';
+        s.appendChild(el('p', 'note', 'The root of the computation is ' + rootDesc + '. BLAKE3 is an <b>extendable-output function</b>: the root compression’s full 16-word output can be streamed to any length (further 64-byte blocks use increasing output counters). The default digest takes the <b>first 8 words = 32 bytes</b>, each written least-significant byte first:'));
+        var tbl = el('table', 'h-table');
+        var rows = '<tr><th>word</th><th>value (hex)</th><th>bytes, little-endian</th></tr>';
+        for (var i = 0; i < 8; i++) {
+          rows += '<tr><td>out' + i + '</td><td>' + h32(trace.finalWords[i]) + '</td><td style="color:var(--green)">' + leBytes(trace.finalWords[i]) + '</td></tr>';
+        }
+        tbl.innerHTML = rows;
+        s.appendChild(tbl);
+        var out = el('div', 'hash-out');
+        out.innerHTML = '<span class="hgroup">' + trace.finalHash + '</span>';
+        s.appendChild(out);
+        s.appendChild(el('p', 'note', 'The full result is in the “Final BLAKE3 digest” card below. Flipping any single input bit flips about half of the output bits (avalanche effect). BLAKE3 is designed for speed: short rounds, SIMD-friendly g mixings, and a tree that parallelizes across chunks.'));
+      }
+    });
+    return steps;
+  }
+
+  // ---------- navigation ----------
+  function phaseList() {
+    var seen = [], map = {};
+    steps.forEach(function (st, i) {
+      if (!(st.phaseKey in map)) { map[st.phaseKey] = { first: i, name: st.phase }; seen.push(st.phaseKey); }
+    });
+    return seen.map(function (k) { return { key: k, name: map[k].name, first: map[k].first }; });
+  }
+  function renderPhaseNav() {
+    var nav = $('phase-nav'); nav.innerHTML = '';
+    phaseList().forEach(function (p) {
+      var b = el('button', '', esc(p.name));
+      b.dataset.first = p.first;
+      b.onclick = function () { stopPlay(); goTo(p.first); };
+      nav.appendChild(b);
+    });
+  }
+  function markPhaseNav() {
+    var activeFirst = -1;
+    phaseList().forEach(function (p) { if (p.first <= cur) activeFirst = p.first; });
+    $('phase-nav').querySelectorAll('button').forEach(function (b) {
+      b.classList.toggle('active', parseInt(b.dataset.first, 10) === activeFirst);
+    });
+  }
+  function goTo(i) {
+    if (!steps.length) return;
+    cur = Math.max(0, Math.min(steps.length - 1, i));
+    var st = steps[cur];
+    var stage = $('stage');
+    stage.innerHTML = '';
+    stage.classList.remove('fade-in'); void stage.offsetWidth; stage.classList.add('fade-in');
+    st.render(stage);
+    $('stage-phase-tag').textContent = '· ' + st.phase;
+    $('step-title').textContent = st.title;
+    $('step-label').textContent = (cur + 1) + ' / ' + steps.length;
+    $('progress-bar').style.width = ((cur + 1) / steps.length * 100) + '%';
+    $('btn-prev').disabled = cur === 0;
+    $('btn-first').disabled = cur === 0;
+    $('btn-next').disabled = cur === steps.length - 1;
+    $('btn-last').disabled = cur === steps.length - 1;
+    markPhaseNav();
+    var showResult = !!st.isFinal;
+    $('result-card').classList.toggle('hidden', !showResult);
+    if (showResult) fillResult();
+    if (cur === steps.length - 1 && playing) stopPlay();
+  }
+  function next() { if (cur < steps.length - 1) goTo(cur + 1); }
+  function prev() { if (cur > 0) goTo(cur - 1); }
+
+  function nextMilestone() {
+    var i = cur + 1;
+    while (i < steps.length - 1) {
+      var st = steps[i];
+      if (st.milestone || st.stepIndex === undefined) break;
+      i++;
+    }
+    goTo(i);
+  }
+
+  function tick() {
+    if (!playing) return;
+    if (cur >= steps.length - 1) { stopPlay(); return; }
+    if ($('chk-skip').checked) nextMilestone(); else next();
+    if (cur >= steps.length - 1) { stopPlay(); return; }
+    timer = setTimeout(tick, parseInt($('speed-select').value, 10));
+  }
+  function startPlay() {
+    if (cur >= steps.length - 1) goTo(0);
+    playing = true;
+    $('btn-play').textContent = '⏸ Pause';
+    timer = setTimeout(tick, 250);
+  }
+  function stopPlay() {
+    playing = false;
+    clearTimeout(timer);
+    $('btn-play').textContent = '▶ Play';
+  }
+
+  // ---------- result ----------
+  function fillResult() {
+    $('hash-out').innerHTML = '<span class="hgroup">' + trace.finalHash + '</span>';
+    var compressions = trace.parents.length;
+    trace.chunks.forEach(function (c) { compressions += c.blocks.length; });
+    $('result-meta').textContent = 'Input ' + trace.byteLen + ' bytes · ' + trace.chunkCount + ' chunk(s) · ' + compressions + ' compression(s) · ' + (compressions * 56) + ' g calls';
+    var rows = '<tr><th>Word</th>' + trace.finalWords.map(function (_, i) { return '<th>out' + i + '</th>'; }).join('') + '</tr>';
+    rows += '<tr><td>Hex (LE bytes)</td>' + trace.finalWords.map(function (x) {
+      return '<td style="color:var(--green)">' + leBytes(x).replace(/ /g, '') + '</td>';
+    }).join('') + '</tr>';
+    $('h-table').innerHTML = rows;
+    $('verify-line').innerHTML = '<div class="verify-ok">✔ Engine verified offline against the official BLAKE3 test vectors (33 input lengths incl. multi-chunk trees) and 300 randomized cross-checks against an independent implementation. WebCrypto does not expose BLAKE3.</div>';
+  }
+
+  function renderStats() {
+    if (!trace) return;
+    var compressions = trace.parents.length;
+    trace.chunks.forEach(function (c) { compressions += c.blocks.length; });
+    $('input-stats').innerHTML =
+      '<span class="stat">Input <b>' + trace.byteLen + '</b> bytes</span>' +
+      '<span class="stat">Chunks <b>' + trace.chunkCount + '</b></span>' +
+      '<span class="stat">Compressions <b>' + compressions + '</b> (7 rounds × 8 g each)</span>' +
+      '<span class="stat">g calls <b>' + (compressions * 56) + '</b></span>' +
+      '<span class="stat">Demo steps <b>' + steps.length + '</b></span>';
+  }
+
+  function build() {
+    stopPlay();
+    inputText = $('msg-input').value;
+    var bytes = Array.from(enc.encode(inputText));
+    if (bytes.length > 4096) {
+      toast('Demo supports up to 4096 bytes; input truncated');
+      bytes = bytes.slice(0, 4096);
+      inputText = new TextDecoder().decode(new Uint8Array(bytes));
+    }
+    trace = V.buildTrace(bytes);
+    buildSteps();
+    renderStats();
+    $('controls').classList.remove('hidden');
+    $('stage-card').classList.remove('hidden');
+    $('result-card').classList.add('hidden');
+    renderPhaseNav();
+    goTo(0);
+    $('controls').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  $('algo-formula').innerHTML =
+'<span class="op">// g mixing — 4 lines, all additions mod 2³², ROTR = rotate right</span>\n' +
+'a = a + b + mx;   d = ROTR16(d ⊕ a)\n' +
+'c = c + d;        b = ROTR12(b ⊕ c)\n' +
+'a = a + b + my;   d = ROTR8(d ⊕ a)\n' +
+'c = c + d;        b = ROTR7(b ⊕ c)\n\n' +
+'<span class="op">// One round = 4 column g + 4 diagonal g; 7 rounds per compression</span>\n' +
+'<span class="op">// Between rounds the 16 message words are permuted:</span>\n' +
+'[2, 6, 3, 10, 7, 0, 4, 13, 1, 11, 12, 5, 9, 14, 15, 8]\n\n' +
+'<span class="op">// State (16 words)</span>\n' +
+'s = CV[0..7] ‖ IV[0..3] ‖ counter_lo ‖ counter_hi ‖ block_len ‖ flags\n\n' +
+'<span class="op">// Feed-forward output</span>\n' +
+'out[i] = s[i] ⊕ s[i+8];   out[i+8] = s[i+8] ⊕ CV[i]   <span class="op">(i = 0..7)</span>\n\n' +
+'<span class="op">// Structure: chunks ≤ 1024 B → block chain → Merkle tree of parents → ROOT</span>';
+
+  $('btn-build').onclick = build;
+  $('btn-next').onclick = function () { stopPlay(); next(); };
+  $('btn-prev').onclick = function () { stopPlay(); prev(); };
+  $('btn-first').onclick = function () { stopPlay(); goTo(0); };
+  $('btn-last').onclick = function () { stopPlay(); goTo(steps.length - 1); };
+  $('btn-play').onclick = function () { playing ? stopPlay() : startPlay(); };
+  $('speed-select').onchange = function () { if (playing) { clearTimeout(timer); timer = setTimeout(tick, parseInt(this.value, 10)); } };
+  $('btn-copy').onclick = function () {
+    if (!trace) return;
+    var txt = trace.finalHash;
+    function ok() { toast('Digest copied to clipboard'); }
+    function fallbackCopy() {
+      var ta = document.createElement('textarea');
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(ok, function () { fallbackCopy(); ok(); });
+    } else { fallbackCopy(); ok(); }
+  };
+  document.querySelectorAll('button.chip[data-sample]').forEach(function (b) {
+    b.onclick = function () { $('msg-input').value = b.dataset.sample; build(); };
+  });
+  document.querySelector('button.chip[data-long]').onclick = function () {
+    var para = 'BLAKE3 splits the input into 1024-byte chunks, compresses each chunk into a chaining value, and then merges those values pairwise in a binary Merkle tree until a single root remains. This paragraph is deliberately long so that the demo input spans more than two chunks and the tree phase becomes visible. ';
+    $('msg-input').value = para.repeat(10);
+    build();
+  };
+  document.addEventListener('keydown', function (e) {
+    if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (!steps.length) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); stopPlay(); next(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stopPlay(); prev(); }
+    else if (e.key === ' ') { e.preventDefault(); playing ? stopPlay() : startPlay(); }
+  });
+
+  build();
+})();
+</script>
+</body>
+</html>

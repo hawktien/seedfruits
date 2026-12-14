@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MD5 Step-by-Step Visualizer</title>
+<style>
+  :root {
+    --bg: #0b1020; --panel: #121a30; --panel2: #0e1526; --line: #24304f;
+    --text: #dbe4ff; --muted: #8fa0c9; --accent: #4f8cff; --accent2: #22d3ee;
+    --green: #34d399; --amber: #fbbf24; --pink: #f472b6; --violet: #a78bfa; --red: #f87171;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-image: radial-gradient(1200px 500px at 80% -10%, rgba(79,140,255,.14), transparent 60%),
+                      radial-gradient(900px 400px at 0% 0%, rgba(34,211,238,.08), transparent 55%);
+    min-height: 100vh; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px 60px; }
+  header h1 { margin: 0; font-size: 26px; letter-spacing: .5px; }
+  header h1 .badge { font-size: 12px; vertical-align: middle; background: linear-gradient(90deg,var(--accent),var(--accent2)); color:#04102a; padding:3px 10px; border-radius: 999px; margin-left: 10px; font-weight: 700; }
+  header p.sub { color: var(--muted); margin: 8px 0 0; font-size: 14px; line-height: 1.7; }
+  .navlinks { margin-top: 10px; font-size: 13px; }
+  .navlinks a { color: var(--accent2); text-decoration: none; margin-right: 14px; }
+  .navlinks a:hover { text-decoration: underline; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-top: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 16px; display:flex; align-items:center; gap:8px; }
+  .card h2 .no { display:inline-flex; width:24px; height:24px; border-radius:8px; background:var(--accent); color:#fff; align-items:center; justify-content:center; font-size:13px; flex:none; }
+  textarea { width: 100%; min-height: 88px; resize: vertical; background: var(--panel2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 15px; line-height: 1.6; font-family: inherit; outline: none; }
+  textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79,140,255,.18); }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .row.mt { margin-top: 12px; }
+  button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px;
+    padding: 9px 16px; font-size: 14px; cursor: pointer; transition: all .15s; font-family: inherit; }
+  button:hover:not(:disabled) { border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .38; cursor: not-allowed; }
+  button.primary { background: linear-gradient(90deg, var(--accent), #3b6fe0); border: none; color: #fff; font-weight: 600; }
+  button.primary:hover:not(:disabled) { filter: brightness(1.12); color:#fff; }
+  button.play { background: linear-gradient(90deg, #0ea5a0, var(--accent2)); border: none; color: #04102a; font-weight: 700; }
+  button.chip { padding: 5px 12px; font-size: 12.5px; border-radius: 999px; color: var(--muted); }
+  button.chip:hover { color: var(--text); }
+  .hint { color: var(--muted); font-size: 12.5px; }
+  select { accent-color: var(--accent); background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 13px; }
+  input[type=checkbox] { accent-color: var(--accent); }
+  .stats { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .stat { background: var(--panel2); border:1px solid var(--line); padding:5px 12px; border-radius:999px; font-size:12.5px; color:var(--muted); }
+  .stat b { color: var(--text); font-family: var(--mono); font-weight:600; }
+  #controls { position: sticky; top: 0; z-index: 50; background: rgba(11,16,32,.92); backdrop-filter: blur(8px); border:1px solid var(--line); border-radius: 14px; padding: 12px 16px; margin-top: 16px; }
+  #controls .row { gap: 8px; }
+  #progress-track { flex: 1 1 160px; height: 8px; background: var(--panel2); border-radius: 999px; overflow: hidden; border: 1px solid var(--line); min-width: 120px; }
+  #progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .18s; }
+  #step-label { font-size: 13px; color: var(--muted); font-family: var(--mono); white-space: nowrap; }
+  #step-title { font-size: 14px; font-weight: 600; color: var(--accent2); margin-top: 8px; }
+  .kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:5px; padding:0 5px; font-size:11px; font-family:var(--mono); color:var(--muted); }
+  #phase-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  #phase-nav button { font-size: 12.5px; padding: 6px 12px; border-radius: 999px; }
+  #phase-nav button.active { border-color: var(--accent2); color: var(--accent2); background: rgba(34,211,238,.08); }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .bytes-grid { display: flex; flex-wrap: wrap; gap: 5px; }
+  .byte-cell { width: 34px; text-align: center; border-radius: 7px; padding: 4px 0 3px; font-family: var(--mono); font-size: 12.5px; border: 1px solid var(--line); background: var(--panel2); }
+  .byte-cell .ch { display:block; font-size: 10px; color: var(--muted); margin-top: 1px; height: 12px; overflow: hidden; }
+  .byte-cell.orig { border-color: rgba(79,140,255,.55); background: rgba(79,140,255,.10); }
+  .byte-cell.marker { border-color: var(--amber); background: rgba(251,191,36,.14); color: var(--amber); }
+  .byte-cell.zero { color: #5a6a92; }
+  .byte-cell.len { border-color: var(--pink); background: rgba(244,114,182,.12); color: var(--pink); }
+  .legend { display:flex; flex-wrap:wrap; gap:14px; font-size:12px; color:var(--muted); margin: 10px 0; }
+  .legend i { display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+  .block-frame { border: 1px dashed var(--line); border-radius: 12px; padding: 10px; margin-top: 10px; }
+  .block-frame > .bf-title { font-size: 12px; color: var(--muted); margin-bottom: 8px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;}
+  .formula { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-family: var(--mono); font-size: 13.5px; line-height: 2; overflow-x: auto; }
+  .formula .op { color: var(--muted); }
+  .formula .hl { color: var(--accent2); font-weight: 600; }
+  .formula .res { color: var(--green); font-weight: 700; }
+  .formula .k { color: var(--amber); }
+  .formula .w { color: var(--violet); }
+  .note { color: var(--muted); font-size: 13px; line-height: 1.8; margin: 10px 0 0; }
+  .note code, p code, li code { font-family: var(--mono); background: var(--panel2); border:1px solid var(--line); padding: 1px 6px; border-radius: 6px; font-size: 12.5px; color: var(--accent2); }
+  .regs { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; margin-top: 10px; }
+  .reg { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; text-align: center; transition: border-color .2s, background .2s; }
+  .reg .name { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .reg .val { font-family: var(--mono); font-size: 14.5px; margin-top: 3px; letter-spacing: .5px; }
+  .reg.changed { border-color: var(--green); background: rgba(52,211,153,.10); }
+  .reg.changed .val { color: var(--green); }
+  .reg small.src-tag { display:block; font-size:10px; color:var(--accent); margin-top:2px; height: 12px; }
+  .w-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 10px; }
+  .w-cell { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; font-family: var(--mono); font-size: 12.5px; display: flex; justify-content: space-between; gap: 6px; }
+  .w-cell .idx { color: var(--muted); }
+  .w-cell .v { color: var(--accent); }
+  .w-cell.current { border-color: var(--accent2); background: rgba(34,211,238,.10); box-shadow: 0 0 0 1px var(--accent2); }
+  .flow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  @media (max-width: 860px) { .flow { grid-template-columns: 1fr; } }
+  .flow .box { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .flow .box h3 { margin: 0 0 8px; font-size: 13.5px; color: var(--accent2); }
+  .flow .box.t2 h3 { color: var(--violet); }
+  .kv { display: flex; justify-content: space-between; gap: 10px; font-family: var(--mono); font-size: 13px; padding: 3px 0; border-bottom: 1px dashed rgba(36,48,79,.6); }
+  .kv:last-child { border-bottom: none; }
+  .kv .k { color: var(--muted); }
+  .kv .v { color: var(--text); }
+  .kv.sum .v { color: var(--green); font-weight: 700; }
+  .kv.hl .v { color: var(--amber); }
+  .expand-btn { font-size: 11.5px; padding: 3px 10px; margin-top: 8px; }
+  .bit-detail { margin-top: 8px; font-size: 12px; }
+  .bit-detail .kv { font-size: 12px; }
+  #result-card { border-color: rgba(52,211,153,.5); background: linear-gradient(180deg, rgba(52,211,153,.07), var(--panel) 55%); }
+  .hash-out { font-family: var(--mono); font-size: clamp(15px, 2.6vw, 24px); letter-spacing: 1px; color: var(--green); word-break: break-all; line-height: 1.8; font-weight: 600; }
+  .hash-out .hgroup { display: inline-block; padding: 2px 6px; margin: 2px; border-radius: 8px; background: rgba(52,211,153,.08); border: 1px solid rgba(52,211,153,.25); }
+  .verify-ok { color: var(--green); font-size: 13px; margin-top: 10px; }
+  .verify-bad { color: var(--red); font-size: 13px; margin-top: 10px; }
+  table.h-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+  table.h-table th, table.h-table td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; font-family: var(--mono); }
+  table.h-table th { color: var(--muted); font-weight: 600; background: var(--panel2); font-family: inherit; }
+  .hidden { display: none !important; }
+  .fade-in { animation: fadeIn .25s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  footer { margin-top: 28px; color: var(--muted); font-size: 12.5px; line-height: 1.8; border-top: 1px solid var(--line); padding-top: 14px; }
+  details.algo summary { cursor: pointer; color: var(--accent2); font-size: 14px; font-weight: 600; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #1c2a4a; border: 1px solid var(--accent); color: var(--text); padding: 9px 18px; border-radius: 999px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 99; }
+  .toast.show { opacity: 1; }
+  .warn-banner { margin-top: 12px; padding: 10px 14px; border: 1px solid rgba(248,113,113,.4); background: rgba(248,113,113,.07); border-radius: 10px; color: #fca5a5; font-size: 13px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>MD5 Step-by-Step Visualizer<span class="badge">RFC 1321</span></h1>
+    <p class="sub">Enter any text and watch every step of MD5: UTF-8 encoding → little-endian padding → 512-bit blocks → 16 message words M₀…M₁₅ → 64 steps in 4 rounds (F, G, H, I) → chaining-value update → final digest. Supports <strong>step-by-step</strong> viewing and <strong>autoplay</strong>; every intermediate value is genuinely computed.</p>
+    <div class="warn-banner">⚠ MD5 is cryptographically broken (practical collisions since 2004). It is shown here for education only — never use it for security purposes.</div>
+    <div class="navlinks"><a href="../index.html">← All hash visualizers</a><a href="../sha1/index.html">SHA-1</a><a href="../sha256/index.html">SHA-256</a><a href="../ripemd160/index.html">RIPEMD-160</a><a href="../sm3/index.html">SM3</a><a href="../blake3/index.html">BLAKE3</a><a href="../keccak/index.html">Keccak-256</a></div>
+  </header>
+
+  <section class="card" id="input-card">
+    <h2><span class="no">1</span>Enter the message to hash</h2>
+    <textarea id="msg-input" placeholder="Type any text here, e.g. abc">abc</textarea>
+    <div class="row mt">
+      <button class="primary" id="btn-build">⚙ Build the computation</button>
+      <span class="hint">Examples:</span>
+      <button class="chip" data-sample="abc">abc</button>
+      <button class="chip" data-sample="">empty string</button>
+      <button class="chip" data-sample="hello world">hello world</button>
+      <button class="chip" data-sample="你好,世界!">Chinese</button>
+      <button class="chip" data-sample="The quick brown fox jumps over the lazy dog">classic pangram</button>
+      <button class="chip" data-long="1">multi-block long text</button>
+    </div>
+    <div class="stats" id="input-stats"></div>
+  </section>
+
+  <section id="controls" class="hidden">
+    <div class="row">
+      <button id="btn-first" title="Back to start">⏮</button>
+      <button id="btn-prev" title="Previous step (←)">◀ Prev</button>
+      <button id="btn-play" class="play" title="Autoplay (Space)">▶ Play</button>
+      <button id="btn-next" title="Next step (→)">Next ▶</button>
+      <button id="btn-last" title="Jump to result">⏭</button>
+      <div id="progress-track"><div id="progress-bar"></div></div>
+      <span id="step-label" class="mono">0 / 0</span>
+      <label class="hint">Speed
+        <select id="speed-select">
+          <option value="1600">0.5×</option>
+          <option value="800" selected>1×</option>
+          <option value="400">2×</option>
+          <option value="160">5×</option>
+          <option value="50">20×</option>
+        </select>
+      </label>
+      <label class="hint"><input type="checkbox" id="chk-skip" checked /> Skip repetitive steps when playing</label>
+    </div>
+    <div id="step-title"></div>
+    <div id="phase-nav"></div>
+    <div class="hint" style="margin-top:8px">Shortcuts: <span class="kbd">←</span> prev <span class="kbd">→</span> next <span class="kbd">Space</span> play/pause</div>
+  </section>
+
+  <section class="card hidden" id="stage-card">
+    <h2><span class="no">2</span>Computation walkthrough <span class="hint" id="stage-phase-tag"></span></h2>
+    <div id="stage"></div>
+  </section>
+
+  <section class="card hidden" id="result-card">
+    <h2><span class="no">3</span>Final MD5 digest (128 bits / 32 hex characters)</h2>
+    <div class="hash-out" id="hash-out"></div>
+    <div class="row mt">
+      <button id="btn-copy">📋 Copy digest</button>
+      <span class="hint" id="result-meta"></span>
+    </div>
+    <div id="verify-line"></div>
+    <table class="h-table" id="h-table"></table>
+  </section>
+
+  <section class="card">
+    <details class="algo">
+      <summary>📖 MD5 at a glance (formulas &amp; constant origins)</summary>
+      <div class="formula" style="margin-top:12px" id="algo-formula"></div>
+      <p class="note">The initial state A,B,C,D = <code>67452301 efcdab89 98badcfe 10325476</code> (the same seed as SHA-1, stored little-endian). The 64 constants are <code>T[i] = ⌊2³² · |sin(i+1)|⌋</code> with i in radians. All additions are modulo 2³². Padding: append one <code>0x80</code> byte, then enough <code>0x00</code> bytes so the length ≡ 56 (mod 64), and finally write the original <strong>bit length</strong> as a 64-bit <strong>little-endian</strong> integer. Both the message words and the final digest use little-endian byte order.</p>
+    </details>
+  </section>
+
+  <footer>Pure front-end implementation — no network requests; your input never leaves the browser. The engine passes the RFC 1321 test vectors and randomized cross-checks against Node crypto. Reference: RFC 1321, <em>The MD5 Message-Digest Algorithm</em> (R. Rivest, 1992).</footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="md5.js"></script>
+<script>
+(function () {
+  'use strict';
+  var V = window.MD5Viz;
+  var $ = function (id) { return document.getElementById(id); };
+  var enc = new TextEncoder();
+
+  var trace = null, steps = [], cur = -1, playing = false, timer = null, inputText = '';
+
+  function el(tag, cls, html) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (html !== undefined) e.innerHTML = html;
+    return e;
+  }
+  function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function h32(x) { return V.hex32(x); }
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(t._tm); t._tm = setTimeout(function(){ t.classList.remove('show'); }, 1600);
+  }
+  function byteChar(b) {
+    if (b >= 33 && b <= 126) return String.fromCharCode(b);
+    if (b === 32) return '␣';
+    return '·';
+  }
+  var HNAMES = ['A','B','C','D'];
+  var RNAMES = ['a','b','c','d'];
+  var ROUND_NAMES = ['Round 1 · F', 'Round 2 · G', 'Round 3 · H', 'Round 4 · I'];
+  var FUNC_FORMULA = [
+    'F(b,c,d) = (b ∧ c) ∨ (¬b ∧ d)',
+    'G(b,c,d) = (b ∧ d) ∨ (c ∧ ¬d)',
+    'H(b,c,d) = b ⊕ c ⊕ d',
+    'I(b,c,d) = c ⊕ (b ∨ ¬d)'
+  ];
+  var G_FORMULA = ['g = i', 'g = (5i + 1) mod 16', 'g = (3i + 5) mod 16', 'g = 7i mod 16'];
+
+  function regsRow(values, names, changedIdx, srcTags) {
+    var box = el('div', 'regs');
+    for (var i = 0; i < values.length; i++) {
+      var r = el('div', 'reg' + (changedIdx && changedIdx.indexOf(i) >= 0 ? ' changed' : ''));
+      r.appendChild(el('div', 'name', names[i]));
+      r.appendChild(el('div', 'val mono', h32(values[i])));
+      r.appendChild(el('small', 'src-tag', srcTags && srcTags[i] ? srcTags[i] : ''));
+      box.appendChild(r);
+    }
+    return box;
+  }
+  function bytesGrid(bytes, classify, showChars) {
+    var g = el('div', 'bytes-grid');
+    for (var i = 0; i < bytes.length; i++) {
+      var kind = classify ? classify(i) : 'orig';
+      var c = el('div', 'byte-cell ' + kind, V.hex8(bytes[i]));
+      if (showChars) c.appendChild(el('span', 'ch', esc(byteChar(bytes[i]))));
+      c.title = 'Byte #' + i + ' = 0x' + V.hex8(bytes[i]) + ' (' + bytes[i] + ')';
+      g.appendChild(c);
+    }
+    return g;
+  }
+  function paddedLegend() {
+    var lg = el('div', 'legend');
+    lg.innerHTML =
+      '<span><i style="background:rgba(79,140,255,.5)"></i>original message bytes</span>' +
+      '<span><i style="background:var(--amber)"></i>0x80 end marker</span>' +
+      '<span><i style="background:#39466b"></i>zero padding 0x00</span>' +
+      '<span><i style="background:var(--pink)"></i>64-bit bit length (little-endian)</span>';
+    return lg;
+  }
+  function padClassify(info) {
+    return function (i) {
+      if (i < info.originalByteLen) return 'orig';
+      if (i === info.originalByteLen) return 'marker';
+      if (i >= info.totalBytes - 8) return 'len';
+      return 'zero';
+    };
+  }
+  function blockFrame(title, right, content) {
+    var f = el('div', 'block-frame');
+    var t = el('div', 'bf-title');
+    t.appendChild(el('span', '', title));
+    if (right) t.appendChild(el('span', 'mono', right));
+    f.appendChild(t); f.appendChild(content);
+    return f;
+  }
+  function mGrid(block, current) {
+    var g = el('div', 'w-grid');
+    for (var t = 0; t < 16; t++) {
+      var c = el('div', 'w-cell' + (t === current ? ' current' : ''));
+      c.appendChild(el('span', 'idx', 'M' + t));
+      c.appendChild(el('span', 'v', h32(block.words[t])));
+      g.appendChild(c);
+    }
+    return g;
+  }
+  function kv(k, v, cls) {
+    var d = el('div', 'kv' + (cls ? ' ' + cls : ''));
+    d.appendChild(el('span', 'k', k));
+    d.appendChild(el('span', 'v', v));
+    return d;
+  }
+  function expandable(box, rows) {
+    var ex = el('button', 'expand-btn', '▸ Show bit-level details');
+    var d = el('div', 'bit-detail hidden');
+    rows.forEach(function (r) { d.appendChild(kv(r[0], r[1])); });
+    ex.onclick = function () {
+      d.classList.toggle('hidden');
+      ex.textContent = d.classList.contains('hidden') ? '▸ Show bit-level details' : '▾ Hide bit-level details';
+    };
+    box.appendChild(ex); box.appendChild(d);
+  }
+
+  // ---------- steps ----------
+  function buildSteps() {
+    steps = [];
+    var info = trace.padInfo;
+
+    steps.push({
+      phaseKey: 'input', phase: 'Encoding', title: 'Step 1 · Encode the input text as UTF-8 bytes',
+      render: function (s) {
+        var shown = esc(inputText.length > 60 ? inputText.slice(0, 60) + '…' : inputText || '(empty string)');
+        s.appendChild(el('p', 'note', 'The input text (<code>' + shown + '</code>) is <b>' + info.originalByteLen + '</b> bytes / <b>' + info.bitLength + '</b> bits. ASCII characters take 1 byte; common CJK characters take 3 bytes. Each cell below is one byte (hex, with the character underneath):'));
+        if (trace.inputBytes.length === 0) s.appendChild(el('p', 'note', '(Empty input: there are no message bytes, but one full 512-bit block must still be padded.)'));
+        else s.appendChild(bytesGrid(trace.inputBytes, null, true));
+      }
+    });
+
+    steps.push({
+      phaseKey: 'pad', phase: 'Padding', title: 'Step 2 · Append the end marker 0x80 (binary 10000000)',
+      render: function (s) {
+        s.appendChild(el('p', 'note', 'MD5 requires the message length (in bits) ≡ 448 (mod 512), i.e. bytes ≡ 56 (mod 64). First append one <code>0x80</code> byte (a <code>1</code> bit followed by seven <code>0</code>s) as the end-of-message marker:'));
+        var upto = info.originalByteLen + 1;
+        s.appendChild(bytesGrid(trace.paddedBytes.slice(0, upto), padClassify(info), false));
+        s.appendChild(el('p', 'note', 'Current length: ' + upto + ' bytes.'));
+      }
+    });
+    steps.push({
+      phaseKey: 'pad', phase: 'Padding', title: 'Step 3 · Pad with 0x00 until length ≡ 56 (mod 64)',
+      render: function (s) {
+        s.appendChild(el('p', 'note', 'Append <code>' + info.zeroPadCount + '</code> more <code>0x00</code> bytes so the total reaches ' + (info.totalBytes - 8) + ' bytes (≡ 56 mod 64), leaving 8 bytes for the length field:'));
+        s.appendChild(bytesGrid(trace.paddedBytes.slice(0, info.totalBytes - 8), padClassify(info), false));
+        s.appendChild(paddedLegend());
+      }
+    });
+    steps.push({
+      phaseKey: 'pad', phase: 'Padding', title: 'Step 4 · Append the 64-bit little-endian bit length — padding complete',
+      render: function (s) {
+        var hexLen = info.bitLengthLo.toString(16).padStart(8,'0') + info.bitLengthHi.toString(16).padStart(8,'0');
+        s.appendChild(el('p', 'note', 'The original message is <b>' + info.bitLength + '</b> bits long. Unlike SHA-1/SHA-256, MD5 writes this length <strong>little-endian</strong>: low 32 bits first (<code>' + info.bitLengthLo.toString(16).padStart(8,'0') + '</code>), each word itself stored least-significant byte first. After padding there are <b>' + info.totalBytes + '</b> bytes, split into exactly <b>' + info.blockCount + '</b> 512-bit (64-byte) block(s):'));
+        s.appendChild(paddedLegend());
+        for (var b = 0; b < info.blockCount; b++) {
+          (function (b) {
+            var slice = trace.paddedBytes.slice(b * 64, (b + 1) * 64);
+            var cls = function (i) { return padClassify(info)(b * 64 + i); };
+            s.appendChild(blockFrame('Block M⁽' + (b+1) + '⁾ (bytes ' + b*64 + ' – ' + (b*64+63) + ')', '64 bytes = 512 bits', bytesGrid(slice, cls, false)));
+          })(b);
+        }
+      }
+    });
+
+    for (var bi = 0; bi < trace.blocks.length; bi++) {
+      (function (bi) {
+        var blk = trace.blocks[bi];
+        var tag = trace.blocks.length > 1 ? 'Block ' + (bi+1) + '/' + trace.blocks.length + ' · ' : '';
+        var ph = 'Block ' + (bi + 1);
+        var phKey = 'block-' + bi;
+
+        steps.push({
+          phaseKey: phKey, phase: ph, title: tag + 'Initialize: a,b,c,d ← current chaining values A,B,C,D',
+          render: function (s) {
+            s.appendChild(el('p', 'note', bi === 0
+              ? 'The first block uses the standard initial values from RFC 1321: A=67452301, B=efcdab89, C=98badcfe, D=10325476 (hex, as 32-bit words). Load them into the working registers a,b,c,d:'
+              : 'This block starts from the chaining values produced by the previous block:'));
+            s.appendChild(regsRow(blk.startH, HNAMES));
+            s.appendChild(el('p', 'note', '↓ copied into the working registers'));
+            s.appendChild(regsRow(blk.startH, RNAMES));
+          }
+        });
+
+        steps.push({
+          phaseKey: phKey, phase: ph, title: tag + 'Message words: map the 64 block bytes to M₀…M₁₅ (little-endian)',
+          render: function (s) {
+            s.appendChild(el('p', 'note', 'Split the 512-bit block into sixteen 32-bit words. MD5 reads each group of 4 bytes <strong>little-endian</strong> (least-significant byte first):'));
+            s.appendChild(mGrid(blk, -1));
+            var f = el('div', 'formula');
+            f.innerHTML = '<span class="op">e.g.</span> M₀ = <span class="hl">' +
+              blk.bytes.slice(0,4).map(V.hex8).join(' ') + '</span><sub>(bytes, in order)</sub> <span class="op">→ little-endian →</span> <span class="res">0x' + h32(blk.words[0]) + '</span>';
+            s.appendChild(f);
+            s.appendChild(el('p', 'note', 'These 16 words are reused in every round; each of the 64 steps picks one via an index rule g(i) that differs per round.'));
+          }
+        });
+
+        for (var i = 0; i < 64; i++) {
+          (function (i) {
+            var rd = blk.rounds[i];
+            var rn = rd.roundNo;
+            steps.push({
+              phaseKey: phKey, phase: ph,
+              title: tag + ROUND_NAMES[rn] + ' · step ' + i + '/63: a ← d, b ← b + ROTLˢ(a + ' + rd.funcName + ' + K' + i + ' + M' + rd.g + '), c ← b, d ← c',
+              stepIndex: i, milestone: i % 16 === 0,
+              render: function (s) {
+                s.appendChild(el('p', 'note', 'Round ' + (rn+1) + ' uses <code>' + FUNC_FORMULA[rn] + '</code>, word index <code>' + G_FORMULA[rn] + '</code> → this step reads <b>M' + rd.g + '</b>. Round input registers:'));
+                s.appendChild(regsRow(rd.before, RNAMES, null, ['→ sum','→ ' + rd.funcName + ', +rotated','→ ' + rd.funcName + ', →c','→ ' + rd.funcName + ', →d']));
+
+                var flow = el('div', 'flow');
+                var b1 = el('div', 'box');
+                b1.appendChild(el('h3', '', '① Nonlinear function & sum'));
+                b1.appendChild(kv(FUNC_FORMULA[rn], h32(rd.f)));
+                b1.appendChild(kv('a', h32(rd.before[0])));
+                b1.appendChild(kv('K' + i + ' = ⌊2³²·|sin(' + (i+1) + ')|⌋', h32(rd.K), 'hl'));
+                b1.appendChild(kv('M' + rd.g + ' (message word, g=' + rd.g + ')', h32(rd.M), 'hl'));
+                b1.appendChild(kv('sum = a + ' + rd.funcName + ' + K' + i + ' + M' + rd.g + ' (mod 2³²)', h32(rd.sum), 'sum'));
+                var detRows = [];
+                if (rn === 0) detRows = [['b ∧ c', h32(rd.detail.bAndC)], ['¬b', h32(rd.detail.notB)], ['¬b ∧ d', h32(rd.detail.notBAndD)]];
+                else if (rn === 1) detRows = [['b ∧ d', h32(rd.detail.bAndD)], ['¬d', h32(rd.detail.notD)], ['c ∧ ¬d', h32(rd.detail.cAndNotD)]];
+                else if (rn === 2) detRows = [['b ⊕ c', h32(rd.detail.bXorC)], ['(b ⊕ c) ⊕ d', h32(rd.f)]];
+                else detRows = [['¬d', h32(rd.detail.notD)], ['b ∨ ¬d', h32(rd.detail.bOrNotD)], ['c ⊕ (b ∨ ¬d)', h32(rd.f)]];
+                expandable(b1, detRows);
+
+                var b2 = el('div', 'box t2');
+                b2.appendChild(el('h3', '', '② Rotate & register shuffle'));
+                b2.appendChild(kv('ROTL' + rd.s + '(sum) — rotate left by s=' + rd.s, h32(rd.rotated)));
+                b2.appendChild(kv('new b = b + ROTL' + rd.s + '(sum) (mod 2³²)', h32(rd.after[1]), 'sum'));
+                b2.appendChild(kv('new a ← old d', h32(rd.after[0])));
+                b2.appendChild(kv('new c ← old b', h32(rd.after[2])));
+                b2.appendChild(kv('new d ← old c', h32(rd.after[3])));
+                flow.appendChild(b1); flow.appendChild(b2);
+                s.appendChild(flow);
+
+                s.appendChild(el('p', 'note', 'Register update (green = the newly computed value; the others are shuffled copies):'));
+                s.appendChild(regsRow(rd.after, RNAMES, [1], ['old d', 'b + ROTLˢ(sum)', 'old b', 'old c']));
+                s.appendChild(mGrid(blk, rd.g));
+              }
+            });
+          })(i);
+        }
+
+        steps.push({
+          phaseKey: phKey, phase: ph, title: tag + 'Block done: new chaining values ← old + registers (mod 2³²)',
+          render: function (s) {
+            s.appendChild(el('p', 'note', bi < trace.blocks.length - 1
+              ? 'After the 64 steps, add the working registers back into the chaining values this block started with. The result becomes the initial state of the next block:'
+              : 'After the 64 steps, add the working registers back into the chaining values this block started with. This is the final hash state:'));
+            var tbl = el('table', 'h-table');
+            var rows = '<tr><th>word</th><th>value at block start</th><th>+ register (after 64 steps)</th><th>= new value</th></tr>';
+            for (var i = 0; i < 4; i++) {
+              rows += '<tr><td>' + HNAMES[i] + '</td><td>' + h32(blk.startH[i]) + '</td><td>' + RNAMES[i] + ' = ' + h32(blk.workingEnd[i]) + '</td><td style="color:var(--green);font-weight:700">' + h32(blk.endH[i]) + '</td></tr>';
+            }
+            tbl.innerHTML = rows;
+            s.appendChild(tbl);
+            s.appendChild(regsRow(blk.endH, HNAMES, [0,1,2,3]));
+          }
+        });
+      })(bi);
+    }
+
+    steps.push({
+      phaseKey: 'final', phase: 'Result', title: 'Output: serialize A,B,C,D little-endian into the 128-bit digest',
+      isFinal: true,
+      render: function (s) {
+        s.appendChild(el('p', 'note', 'Each final 32-bit word is written <strong>least-significant byte first</strong> (little-endian), then the four byte strings are concatenated — the 32-hex-character MD5 digest:'));
+        var tbl = el('table', 'h-table');
+        var rows = '<tr><th>word</th><th>value (hex)</th><th>bytes, little-endian</th></tr>';
+        for (var i = 0; i < 4; i++) {
+          var x = trace.finalH[i] >>> 0;
+          var le = V.hex8(x & 0xff) + ' ' + V.hex8((x>>>8)&0xff) + ' ' + V.hex8((x>>>16)&0xff) + ' ' + V.hex8((x>>>24)&0xff);
+          rows += '<tr><td>' + HNAMES[i] + '</td><td>' + h32(x) + '</td><td style="color:var(--green)">' + le + '</td></tr>';
+        }
+        tbl.innerHTML = rows;
+        s.appendChild(tbl);
+        var out = el('div', 'hash-out');
+        out.innerHTML = '<span class="hgroup">' + trace.finalHash + '</span>';
+        s.appendChild(out);
+        s.appendChild(el('p', 'note', 'The full result is in the “Final MD5 digest” card below. Flipping any single input bit flips about half of the output bits (avalanche effect) — but remember MD5 is <b>not collision-resistant</b>.'));
+      }
+    });
+    return steps;
+  }
+
+  // ---------- navigation ----------
+  function phaseList() {
+    var seen = [], map = {};
+    steps.forEach(function (st, i) {
+      if (!(st.phaseKey in map)) { map[st.phaseKey] = { first: i, name: st.phase }; seen.push(st.phaseKey); }
+    });
+    return seen.map(function (k) { return { key: k, name: map[k].name, first: map[k].first }; });
+  }
+  function renderPhaseNav() {
+    var nav = $('phase-nav'); nav.innerHTML = '';
+    phaseList().forEach(function (p) {
+      var b = el('button', '', esc(p.name));
+      b.dataset.first = p.first;
+      b.onclick = function () { stopPlay(); goTo(p.first); };
+      nav.appendChild(b);
+    });
+  }
+  function markPhaseNav() {
+    var activeFirst = -1;
+    phaseList().forEach(function (p) { if (p.first <= cur) activeFirst = p.first; });
+    $('phase-nav').querySelectorAll('button').forEach(function (b) {
+      b.classList.toggle('active', parseInt(b.dataset.first, 10) === activeFirst);
+    });
+  }
+  function goTo(i) {
+    if (!steps.length) return;
+    cur = Math.max(0, Math.min(steps.length - 1, i));
+    var st = steps[cur];
+    var stage = $('stage');
+    stage.innerHTML = '';
+    stage.classList.remove('fade-in'); void stage.offsetWidth; stage.classList.add('fade-in');
+    st.render(stage);
+    $('stage-phase-tag').textContent = '· ' + st.phase;
+    $('step-title').textContent = st.title;
+    $('step-label').textContent = (cur + 1) + ' / ' + steps.length;
+    $('progress-bar').style.width = ((cur + 1) / steps.length * 100) + '%';
+    $('btn-prev').disabled = cur === 0;
+    $('btn-first').disabled = cur === 0;
+    $('btn-next').disabled = cur === steps.length - 1;
+    $('btn-last').disabled = cur === steps.length - 1;
+    markPhaseNav();
+    var showResult = !!st.isFinal;
+    $('result-card').classList.toggle('hidden', !showResult);
+    if (showResult) fillResult();
+    if (cur === steps.length - 1 && playing) stopPlay();
+  }
+  function next() { if (cur < steps.length - 1) goTo(cur + 1); }
+  function prev() { if (cur > 0) goTo(cur - 1); }
+
+  // Fast-forward: jump to the next milestone (round boundary / phase change)
+  function nextMilestone() {
+    var i = cur + 1;
+    while (i < steps.length - 1) {
+      var st = steps[i];
+      if (st.milestone || st.stepIndex === undefined) break;
+      i++;
+    }
+    goTo(i);
+  }
+
+  function tick() {
+    if (!playing) return;
+    if (cur >= steps.length - 1) { stopPlay(); return; }
+    if ($('chk-skip').checked) nextMilestone(); else next();
+    if (cur >= steps.length - 1) { stopPlay(); return; }
+    timer = setTimeout(tick, parseInt($('speed-select').value, 10));
+  }
+  function startPlay() {
+    if (cur >= steps.length - 1) goTo(0);
+    playing = true;
+    $('btn-play').textContent = '⏸ Pause';
+    timer = setTimeout(tick, 250);
+  }
+  function stopPlay() {
+    playing = false;
+    clearTimeout(timer);
+    $('btn-play').textContent = '▶ Play';
+  }
+
+  // ---------- result ----------
+  function fillResult() {
+    $('hash-out').innerHTML = '<span class="hgroup">' + trace.finalHash + '</span>';
+    $('result-meta').textContent = 'Input ' + trace.padInfo.originalByteLen + ' bytes · ' + trace.padInfo.blockCount + ' block(s) · ' + (trace.padInfo.blockCount * 64) + ' steps';
+    var rows = '<tr><th>Word</th>' + trace.finalH.map(function (_, i) { return '<th>' + HNAMES[i] + '</th>'; }).join('') + '</tr>';
+    rows += '<tr><td>Hex (LE bytes)</td>' + trace.finalH.map(function (x) {
+      x = x >>> 0;
+      return '<td style="color:var(--green)">' + V.hex8(x&0xff) + V.hex8((x>>>8)&0xff) + V.hex8((x>>>16)&0xff) + V.hex8((x>>>24)&0xff) + '</td>';
+    }).join('') + '</tr>';
+    $('h-table').innerHTML = rows;
+    var vl = $('verify-line');
+    vl.innerHTML = '<span class="hint">Cross-checking with the browser\u2019s WebCrypto…</span>';
+    if (window.crypto && crypto.subtle) {
+      crypto.subtle.digest('MD5', enc.encode(inputText)).then(function (buf) {
+        var ref = Array.from(new Uint8Array(buf)).map(V.hex8).join('');
+        vl.innerHTML = ref === trace.finalHash
+          ? '<div class="verify-ok">✔ Cross-checked against native WebCrypto MD5 — identical result</div>'
+          : '<div class="verify-bad">✘ Mismatch with WebCrypto! This page: ' + trace.finalHash + ' / native: ' + ref + '</div>';
+      }).catch(function () {
+        vl.innerHTML = '<span class="hint">(WebCrypto does not provide MD5 in this browser — the engine was verified offline against the RFC 1321 test vectors and Node crypto.)</span>';
+      });
+    } else {
+      vl.innerHTML = '<span class="hint">(WebCrypto verification unavailable in this environment.)</span>';
+    }
+  }
+
+  function renderStats() {
+    if (!trace) return;
+    var info = trace.padInfo;
+    $('input-stats').innerHTML =
+      '<span class="stat">Input <b>' + info.originalByteLen + '</b> bytes / <b>' + info.bitLength + '</b> bits</span>' +
+      '<span class="stat">Padded <b>' + info.totalBytes + '</b> bytes</span>' +
+      '<span class="stat">Blocks <b>' + info.blockCount + '</b></span>' +
+      '<span class="stat">Total steps <b>' + (info.blockCount * 64) + '</b></span>' +
+      '<span class="stat">Demo steps <b>' + steps.length + '</b></span>';
+  }
+
+  function build() {
+    stopPlay();
+    inputText = $('msg-input').value;
+    var bytes = Array.from(enc.encode(inputText));
+    if (bytes.length > 4096) {
+      toast('Demo supports up to 4096 bytes; input truncated');
+      bytes = bytes.slice(0, 4096);
+      inputText = new TextDecoder().decode(new Uint8Array(bytes));
+    }
+    trace = V.buildTrace(bytes);
+    buildSteps();
+    renderStats();
+    $('controls').classList.remove('hidden');
+    $('stage-card').classList.remove('hidden');
+    $('result-card').classList.add('hidden');
+    renderPhaseNav();
+    goTo(0);
+    $('controls').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  $('algo-formula').innerHTML =
+'<span class="op">// Round functions (⊕ XOR, ∧ AND, ∨ OR, ¬ NOT, ROTLˢ rotate left by s)</span>\n' +
+'F(b,c,d) = (b ∧ c) ∨ (¬b ∧ d)        <span class="op">// steps 0–15,  g = i</span>\n' +
+'G(b,c,d) = (b ∧ d) ∨ (c ∧ ¬d)        <span class="op">// steps 16–31, g = (5i+1) mod 16</span>\n' +
+'H(b,c,d) = b ⊕ c ⊕ d                 <span class="op">// steps 32–47, g = (3i+5) mod 16</span>\n' +
+'I(b,c,d) = c ⊕ (b ∨ ¬d)              <span class="op">// steps 48–63, g = 7i mod 16</span>\n\n' +
+'<span class="op">// One step (all additions mod 2³²)</span>\n' +
+'sum = a + func(b,c,d) + K[i] + M[g]\n' +
+'a←d   b←b + ROTLˢ(sum)   c←b   d←c\n\n' +
+'<span class="op">// After each block</span>\n' +
+'A←A+a  B←B+b  C←C+c  D←D+d   <span class="op">(mod 2³²)</span>\n\n' +
+'<span class="op">// Output: A,B,C,D serialized little-endian</span>';
+
+  $('btn-build').onclick = build;
+  $('btn-next').onclick = function () { stopPlay(); next(); };
+  $('btn-prev').onclick = function () { stopPlay(); prev(); };
+  $('btn-first').onclick = function () { stopPlay(); goTo(0); };
+  $('btn-last').onclick = function () { stopPlay(); goTo(steps.length - 1); };
+  $('btn-play').onclick = function () { playing ? stopPlay() : startPlay(); };
+  $('speed-select').onchange = function () { if (playing) { clearTimeout(timer); timer = setTimeout(tick, parseInt(this.value, 10)); } };
+  $('btn-copy').onclick = function () {
+    if (!trace) return;
+    var txt = trace.finalHash;
+    function ok() { toast('Digest copied to clipboard'); }
+    function fallbackCopy() {
+      var ta = document.createElement('textarea');
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(ok, function () { fallbackCopy(); ok(); });
+    } else { fallbackCopy(); ok(); }
+  };
+  document.querySelectorAll('button.chip[data-sample]').forEach(function (b) {
+    b.onclick = function () { $('msg-input').value = b.dataset.sample; build(); };
+  });
+  document.querySelector('button.chip[data-long]').onclick = function () {
+    $('msg-input').value = 'MD5 splits the message into 512-bit blocks and compresses them one by one. This paragraph is longer than 55 bytes, so after padding it spans multiple blocks — watch how the chaining values are passed from one block to the next.';
+    build();
+  };
+  document.addEventListener('keydown', function (e) {
+    if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (!steps.length) return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); stopPlay(); next(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); stopPlay(); prev(); }
+    else if (e.key === ' ') { e.preventDefault(); playing ? stopPlay() : startPlay(); }
+  });
+
+  build();
+})();
+</script>
+</body>
+</html>
